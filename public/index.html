@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/acesso.css">
   <link rel="stylesheet" href="/css/tema-escuro.css">
+  <link rel="stylesheet" href="/css/tour.css">
   <meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
 <body class="so-logado tema-escuro">
@@ -20,6 +21,7 @@
     <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end;">
       <nav class="barra-usuario" id="barraUsuarioBI"></nav>
       <span class="titulo-aga">by AGA</span>
+      <button type="button" class="btn-config btn-tour" id="btnTourBI" onclick="tourAbrirMenu(event)" title="Tour guiado: como usar o BI" aria-label="Tour guiado">?</button>
       <button type="button" class="btn-config" id="btnConfigMetas" style="display: none;" onclick="abrirConfigMetas()" title="Configurações: metas por loja" aria-label="Configurações de metas">⚙</button>
     </div>
   </div>
@@ -918,5 +920,7 @@
   <script src="/js/grade-excel.js"></script>
   <script src="/js/cmv.js"></script>
   <script src="/js/cmv-ia.js"></script>
+  <script src="/js/tour.js"></script>
+  <script src="/js/tour-bi.js"></script>
 </body>
 </html>

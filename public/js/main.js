@@ -37,6 +37,7 @@ window.onload = async () => {
   preencherPeriodoPadrao();   // mês comercial atual: 26 do mês anterior a 25
   await carregarLojasSupabase();
   prepararCampoLojas();
+  if (typeof tourAoCarregarBI === 'function') tourAoCarregarBI();
 };
 
 /** Ajusta o campo de lojas conforme as lojas liberadas para o usuário. */
@@ -911,6 +912,7 @@ function processarDadosBI(dados, dadosPagamentos) {
   document.getElementById("biTabsHeader").style.display = "flex";
   document.getElementById("biCardsContainer").style.display = "flex";
   mudarAba(primeiraAbaLiberada());
+  if (typeof tourAposConsulta === 'function') tourAposConsulta();
   
   // --- PROCESSAMENTO DO RESUMO POR LOJAS E VENDEDORES ---
   let agrupadoPorLoja = {};
