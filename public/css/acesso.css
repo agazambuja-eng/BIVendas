@@ -532,3 +532,7 @@ html:has(body.compras-escuro) { background: #080b1f; }
 .log-mais { text-align: center; margin: 12px 0; }
 @media (max-width: 900px) { .log-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .log-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .log-filtros-eventos input[type="search"] { min-width: 0; width: 100%; } }
+
+/* permissão cujo SQL ainda não rodou */
+.perm-sem-sql { opacity: .6; cursor: not-allowed; }
+.perm-aviso-sql { color: #b3261e; font-size: 11.5px; }
