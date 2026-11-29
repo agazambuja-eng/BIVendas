@@ -163,6 +163,7 @@ async function cfgSalvarPlanos() {
     const { error } = await supabaseBI.from('configuracoes_bi').upsert({ chave: 'cmv_compras', valor }, { onConflict: 'chave' });
     if (error) throw error;
     cfg.compras = valor;
+    registrarLog('config_planos', { planos: cfg.marcados.planos.size, linhas: [...cfg.marcados.linhas] });
     cfgMsg('✅ Salvo. Vale para todos na próxima vez que abrirem o CMV.', 'ok');
   } catch (e) {
     cfgMsg(/configuracoes_bi|registrar_catalogo|relation|schema cache|does not exist/i.test(e.message || '') ? 'Rode no Supabase o arquivo database/13_configuracoes_bi.sql e tente de novo.' : `Não foi possível salvar: ${e.message}`, 'erro');
@@ -201,6 +202,7 @@ async function cfgSalvarPlanosUsuario() {
     if (error) throw error;
     cfg.porUsuario = valor;
     cfgListaUsuarios();
+    registrarLog('config_planos_usuario', { usuario: (cfg.usuarios.find(u => u.id === id) || {}).login || id, planos: marcados.length });
     cfgMsg(marcados.length ? `✅ Salvo: ${marcados.length} plano(s) liberado(s). Vale em até 1 minuto.` : '✅ Salvo: este usuário vê todos os planos.', 'ok');
   } catch (e) {
     cfgMsg(/configuracoes_bi|relation|schema cache|does not exist/i.test(e.message || '') ? 'Rode no Supabase o arquivo database/13_configuracoes_bi.sql e tente de novo.' : `Não foi possível salvar: ${e.message}`, 'erro');
@@ -251,6 +253,7 @@ async function cfgSalvarIa() {
     const { error } = await supabaseBI.from('configuracoes_bi').upsert({ chave: 'ia', valor }, { onConflict: 'chave' });
     if (error) throw error;
     cfg.ia = valor;
+    registrarLog('config_ia', {});
     cfgMsg('✅ Parâmetros da IA salvos. Valem em até 1 minuto.', 'ok');
   } catch (e) {
     cfgMsg(/configuracoes_bi|relation|schema cache|does not exist/i.test(e.message || '') ? 'Rode no Supabase o arquivo database/13_configuracoes_bi.sql e tente de novo.' : `Não foi possível salvar: ${e.message}`, 'erro');

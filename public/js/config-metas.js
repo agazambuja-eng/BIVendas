@@ -332,6 +332,7 @@ async function cfgSalvar(event) {
     return cfgMensagem('Nada foi gravado. Confira as permissões (RLS) de gravação no Supabase.', 'erro');
   }
 
+  if (typeof registrarLog === 'function') registrarLog(cfgMetasEmEdicao ? 'meta_alterar' : 'meta_incluir', { loja: registro.codigo, inicio: registro.data_inicio, fim: registro.data_fim, meta: registro.valor_meta });
   cfgMensagem(cfgMetasEmEdicao ? 'Meta alterada.' : 'Meta incluída.', 'ok');
   // Mostra a lista do mês comercial em que a meta fecha
   const c = competenciaComercial(registro.data_fim, false);
@@ -352,6 +353,7 @@ async function cfgExcluir(id) {
     return cfgMensagem('Nada foi excluído. Confira as permissões (RLS) de exclusão no Supabase.', 'erro');
   }
   if (cfgMetasEmEdicao === id) cfgLimparFormulario();
+  if (typeof registrarLog === 'function') registrarLog('meta_excluir', { loja: m.codigo, inicio: m.data_inicio, fim: m.data_fim });
   cfgMensagem('Meta excluída.', 'ok');
   await cfgCarregarMetas();
   if (typeof recarregarAbaMetas === 'function') recarregarAbaMetas();
@@ -388,6 +390,7 @@ async function cfgCopiarMesAnterior() {
 
   const { error: errIns } = await metasClient.from('metas_loja').insert(novos);
   if (errIns) return cfgMensagem(traduzirErro(errIns), 'erro');
+  if (typeof registrarLog === 'function') registrarLog('meta_copiar', { metas: novos.length, lojas: novos.map(n => n.codigo) });
   cfgMensagem(`${novos.length} meta(s) copiada(s). Ajuste os valores se necessário.`, 'ok');
   await cfgCarregarMetas();
   if (typeof recarregarAbaMetas === 'function') recarregarAbaMetas();

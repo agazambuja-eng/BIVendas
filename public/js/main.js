@@ -104,8 +104,10 @@ function primeiraAbaLiberada() {
 }
 
 // --- FUNÇÃO DE CONTROLE DE ABAS ---
+let abaLogada = null;
 function mudarAba(aba) {
   if (!abaDoUsuario(aba)) aba = primeiraAbaLiberada();
+  if (aba !== abaLogada && typeof registrarLog === 'function') { abaLogada = aba; registrarLog('aba', { aba }); }
   const btnCards = document.getElementById("btnAbaCards");
   const btnDashboard = document.getElementById("btnAbaDashboard");
   const btnDetalhes = document.getElementById("btnAbaDetalhes");

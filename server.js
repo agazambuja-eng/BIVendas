@@ -5,10 +5,16 @@ const { exigirUsuario, restringirLojas, exigirAba, registrarRotasUsuarios, chama
 const { registrarRotaEstoque } = require("./estoque-servidor");
 const { registrarRotasPainelSavwin } = require("./savwin-painel");
 const { registrarRotaPrecos } = require("./precos-web");
+const { criarLog } = require("./log-servidor");
 
 const app = express();
 app.use(express.json({ limit: "10mb" }));
 app.use(cors());
+
+// Log de acesso: registra as rotas do BI (quem, quando, o quê) e expõe /api/log
+const logAcesso = criarLog({ exigirUsuario, chamarSupabaseAdmin });
+app.use(logAcesso.middleware);
+logAcesso.registrarRotas(app);
 
 // Servir arquivos estáticos da pasta public (sem abrir o BI direto em "/")
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));

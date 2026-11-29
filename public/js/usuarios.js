@@ -6,9 +6,9 @@
  *    chave secreta do Supabase.
  */
 
-const PERMS_TODAS = ['acessar_bi', 'criar_metas', 'alterar_metas', 'excluir_metas', 'solicitar_compras', 'aprovar_compras', 'configurar_bi', 'conexao_savwin', 'gerenciar_usuarios'];
-/** Permissões que dependem de SQL: configurar_bi (14_permissao_configurar_bi.sql) e conexao_savwin (15_permissao_conexao_savwin.sql). */
-const PERMS_COLUNA_NOVA = ['configurar_bi', 'conexao_savwin'];
+const PERMS_TODAS = ['acessar_bi', 'criar_metas', 'alterar_metas', 'excluir_metas', 'solicitar_compras', 'aprovar_compras', 'configurar_bi', 'conexao_savwin', 'ver_log', 'gerenciar_usuarios'];
+/** Permissões que dependem de SQL: configurar_bi (14_permissao_configurar_bi.sql) e conexao_savwin (15_permissao_conexao_savwin.sql), ver_log (16_log_acesso.sql). */
+const PERMS_COLUNA_NOVA = ['configurar_bi', 'conexao_savwin', 'ver_log'];
 let PERMS = PERMS_TODAS.filter(p => !PERMS_COLUNA_NOVA.includes(p));
 const CHIPS = {
   acessar_bi: '📊 BI',
@@ -19,6 +19,7 @@ const CHIPS = {
   aprovar_compras: '✅ Aprova compras',
   configurar_bi: '🛠️ Config. BI',
   conexao_savwin: '🔌 Conexão SavWin',
+  ver_log: '📜 Log',
   gerenciar_usuarios: '⚙️ Administrador'
 };
 
@@ -235,6 +236,7 @@ $('formUsuario').onsubmit = async (e) => {
       if (error) throw error;
       if (!data || !data.length) throw new Error('Nada foi alterado (sem permissão?).');
       await salvarLojasUsuario(usuarioEmEdicao.id, todasLojas, lojasMarcadas);
+      registrarLog('usuario_alterar', { usuario: usuarioEmEdicao.login, nome, ativo, todas_lojas: todasLojas, lojas: lojasMarcadas, permissoes: Object.keys(perms).filter(k => perms[k]).map(k => k.replace('pode_', '')), abas_bloqueadas: abasBloqueadas || undefined });
       mensagem('msgUsuarios', `Usuário ${nome} atualizado.`, 'ok');
     } else {
       if (!/^[a-z0-9._-]{3,30}$/.test(login)) throw new Error('Login inválido: use de 3 a 30 letras minúsculas, números, ponto ou hífen.');
@@ -271,6 +273,7 @@ async function alternarAtivo(id) {
   if (error || !data || !data.length) {
     return mensagem('msgUsuarios', 'Não foi possível alterar: ' + (error ? error.message : 'sem permissão'), 'erro');
   }
+  registrarLog(u.ativo ? 'usuario_inativar' : 'usuario_ativar', { usuario: u.login, nome: u.nome });
   mensagem('msgUsuarios', `Usuário ${u.nome} ${u.ativo ? 'inativado' : 'ativado'}.`, 'ok');
   await carregarUsuarios();
 }
