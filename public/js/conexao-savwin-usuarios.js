@@ -72,6 +72,12 @@ async function cfgRemoverSavwin() {
     const j = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(j.error || `Erro ${resp.status}`);
     cfg.usuarios = (Array.isArray(j) ? j : []).map(u => ({ ...u, senhasav: u.configurada ? 'x' : null }));
+    // quem não é administrador vê e altera só a própria conexão (o servidor também garante)
+    if (!temPermissao('gerenciar_usuarios')) {
+      cfg.usuarios = cfg.usuarios.filter(u => perfilAtual && u.id === perfilAtual.id);
+      const ajuda = document.querySelector('#abaSavwin .acesso-ajuda');
+      if (ajuda) ajuda.textContent = 'Seu acesso ao SavWin, usado no Estoque encalhado e na Comissão. O BI testa o login antes de gravar; a senha fica cifrada e nunca aparece de volta. A conexão dos outros usuários é cadastrada pelo administrador.';
+    }
   } catch (e) { cfgMsg('Erro ao carregar usuários: ' + e.message, 'erro'); }
   cfgDesenharSavwin();
   $c('modalSavwin').addEventListener('click', e => { if (e.target.id === 'modalSavwin') e.target.style.display = 'none'; });
