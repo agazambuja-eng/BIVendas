@@ -343,7 +343,11 @@ function registrarRotasPainelSavwin(app, { exigirUsuario, restringirLojas, exigi
     }
   });
 
-  /** Administrador ou quem tem a permissão "Conexão SavWin" (pode_conexao_savwin). */
+  /**
+   * Administrador: vê e altera a conexão de todos.
+   * Quem tem só a permissão "Conexão SavWin" (pode_conexao_savwin): vê e altera SÓ a própria.
+   */
+  const ehAdminConexao = u => !!u && u.pode_gerenciar_usuarios === true;
   const exigirGestorConexao = [exigirUsuario(), (req, res, next) => {
     const u = req.usuario || {};
     if (u.pode_gerenciar_usuarios === true || u.pode_conexao_savwin === true) return next();
@@ -354,7 +358,8 @@ function registrarRotasPainelSavwin(app, { exigirUsuario, restringirLojas, exigi
   app.get('/savwin/conexao-usuarios', ...exigirGestorConexao, async (req, res) => {
     try {
       if (typeof chamarSupabaseAdmin !== 'function') throw new Error('Servidor sem acesso de leitura ao Supabase.');
-      const linhas = await chamarSupabaseAdmin('/rest/v1/usuarios?select=id,nome,login,ativo,identificadorsav,loginsav,senhasav&order=nome', { method: 'GET' });
+      const soEu = ehAdminConexao(req.usuario) ? '' : `&id=eq.${encodeURIComponent(req.usuario.id)}`;
+      const linhas = await chamarSupabaseAdmin(`/rest/v1/usuarios?select=id,nome,login,ativo,identificadorsav,loginsav,senhasav${soEu}&order=nome`, { method: 'GET' });
       res.json((Array.isArray(linhas) ? linhas : []).filter(u => u.ativo !== false).map(u => ({
         id: u.id, nome: u.nome, login: u.login, identificadorsav: u.identificadorsav || null, loginsav: u.loginsav || null,
         configurada: !!(u.identificadorsav && u.loginsav && u.senhasav)
@@ -372,6 +377,9 @@ function registrarRotasPainelSavwin(app, { exigirUsuario, restringirLojas, exigi
       const b = req.body || {};
       const alvo = String(b.usuarioId || '');
       if (!/^[0-9a-f-]{36}$/i.test(alvo)) throw new Error('Usuário inválido.');
+      if (!ehAdminConexao(req.usuario) && alvo !== String(req.usuario.id)) {
+        return res.status(403).json({ error: 'Você só pode alterar a sua própria conexão SavWin.' });
+      }
       let campos;
       if (b.remover === true) {
         campos = { identificadorsav: null, loginsav: null, senhasav: null };
