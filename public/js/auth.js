@@ -19,7 +19,8 @@ const NOMES_PERMISSOES = {
   solicitar_compras: 'Solicitar compras',
   aprovar_compras: 'Aprovar compras',
   configurar_bi: 'Configuração do BI',
-  conexao_savwin: 'Conexão SavWin'
+  conexao_savwin: 'Conexão SavWin',
+  ver_log: 'Log de acesso'
 };
 
 function emailDoLogin(login) {
@@ -109,13 +110,32 @@ async function exigirLogin(permissao) {
   }
   perfilAtual = perfil;
   document.documentElement.classList.add('logado');
+  registrarLog('pagina', { pagina: location.pathname });
   if (perfil.trocar_senha) await abrirTrocarSenha(true);
   return perfil;
 }
 
 async function sair() {
+  await Promise.race([registrarLog('logout'), new Promise(r => setTimeout(r, 800))]);
   await supabaseBI.auth.signOut();
   location.replace('/login.html');
+}
+
+/**
+ * Log de acesso (servidor grava; ver log-servidor.js). Nunca atrapalha a tela:
+ * erros são ignorados. acao: login, logout, pagina, aba, meta_incluir, usuario_alterar...
+ */
+async function registrarLog(acao, detalhe = {}) {
+  try {
+    const { data } = await supabaseBI.auth.getSession();
+    const token = data && data.session ? data.session.access_token : '';
+    if (!token) return;
+    await fetch('/api/log', {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ acao, detalhe })
+    });
+  } catch (e) { /* log nunca bloqueia */ }
 }
 
 /** fetch para o nosso servidor levando o token do usuário. */
@@ -209,6 +229,7 @@ function abrirTrocarSenha(obrigatorio = false) {
         if (error) throw error;
         await supabaseBI.rpc('marcar_senha_trocada');
         perfilAtual.trocar_senha = false;
+        registrarLog('senha_trocar');
         msg.textContent = 'Senha alterada com sucesso.'; msg.className = 'acesso-msg ok';
         setTimeout(() => { modal.style.display = 'none'; resolve(true); }, 900);
       } catch (err) {
@@ -231,7 +252,8 @@ function podeCompras() { return temPermissao('solicitar_compras') || temPermissa
 function podeConfigBI() { return temPermissao('gerenciar_usuarios') || temPermissao('configurar_bi'); }
 function podeConfigMetas() { return temPermissao('acessar_bi') && ['criar_metas', 'alterar_metas', 'excluir_metas'].some(p => temPermissao(p)); }
 function podeConexaoSavwinUsuarios() { return temPermissao('gerenciar_usuarios') || temPermissao('conexao_savwin'); }
-function podeAlgumaConfig() { return podeConfigUsuarios() || podeConfigVendedores() || podeConfigBI() || podeConfigMetas() || podeConexaoSavwinUsuarios(); }
+function podeVerLog() { return temPermissao('gerenciar_usuarios') || temPermissao('ver_log'); }
+function podeAlgumaConfig() { return podeConfigUsuarios() || podeConfigVendedores() || podeConfigBI() || podeConfigMetas() || podeConexaoSavwinUsuarios() || podeVerLog(); }
 
 /** Abas "⚙ Configurações › Usuários | Vendedores" no topo das páginas de configuração. */
 function montarSubmenuConfig(elemento, ativo) {
@@ -241,7 +263,8 @@ function montarSubmenuConfig(elemento, ativo) {
     { id: 'vendedores', href: '/vendedores.html', texto: '👥 Vendedores', pode: podeConfigVendedores() },
     { id: 'bi', href: '/configuracao-bi.html', texto: '📊 Configuração do BI', pode: podeConfigBI() },
     { id: 'savwin', href: '/conexao-savwin-usuarios.html', texto: '🔌 Conexão SavWin', pode: podeConexaoSavwinUsuarios() },
-    { id: 'metas', href: '/metas-config.html', texto: '🎯 Metas', pode: podeConfigMetas() }
+    { id: 'metas', href: '/metas-config.html', texto: '🎯 Metas', pode: podeConfigMetas() },
+    { id: 'log', href: '/log-acesso.html', texto: '📜 Log de acesso', pode: podeVerLog() }
   ].filter(i => i.pode);
   elemento.innerHTML = `<a href="/configuracoes.html" class="submenu-raiz">⚙️ Configurações</a><span class="submenu-sep">›</span>` +
     itens.map(i => `<a href="${i.href}" class="submenu-item ${i.id === ativo ? 'ativo' : ''}">${i.texto}</a>`).join('');

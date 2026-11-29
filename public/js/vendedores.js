@@ -132,6 +132,7 @@ async function salvarVendedor(e) {
     return mensagem('msgFormVendedor', dup ? `O código ${codigo} já está cadastrado.` : 'Erro ao salvar: ' + error.message, 'erro');
   }
   fecharModal('modalVendedor');
+  registrarLog('vendedor_salvar', { codigo: codigo || registro.codigo, nome: registro.nome, loja: registro.loja_codigo, alteracao: !!vendedorEmEdicao });
   mensagem('msgVendedores', vendedorEmEdicao ? 'Vendedor alterado.' : 'Vendedor incluído.', 'ok');
   await carregarVendedores();
 }
@@ -261,6 +262,7 @@ async function confirmarImportacao() {
   $('btnConfirmarImportar').disabled = false;
   if (error) return mensagem('msgImportarVend', 'Erro ao cadastrar: ' + error.message, 'erro');
   fecharModal('modalImportarVend');
+  registrarLog('vendedor_importar', { vendedores: novos.length });
   mensagem('msgVendedores', `${novos.length} vendedor(es) cadastrado(s).`, 'ok');
   await carregarVendedores();
 }

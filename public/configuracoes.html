@@ -41,6 +41,11 @@
         <h2>Metas</h2>
         <p>Meta de cada loja e metas do vendedor (Bronze, Prata e Ouro, manhã e tarde) por mês comercial.</p>
       </a>
+      <a class="inicio-opcao config" id="opcaoLog" href="/log-acesso.html" style="display: none;">
+        <div class="icone">📜</div>
+        <h2>Log de acesso</h2>
+        <p>Quem entrou no BI, quando, de onde e o que fez: consultas, IA e alterações.</p>
+      </a>
     </div>
   </main>
 
@@ -56,6 +61,7 @@
       document.getElementById('opcaoConfigBI').style.display = podeConfigBI() ? '' : 'none';
       document.getElementById('opcaoSavwin').style.display = podeConexaoSavwinUsuarios() ? '' : 'none';
       document.getElementById('opcaoMetas').style.display = podeConfigMetas() ? '' : 'none';
+      document.getElementById('opcaoLog').style.display = podeVerLog() ? '' : 'none';
     })();
   </script>
 </body>

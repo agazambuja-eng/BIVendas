@@ -63,17 +63,24 @@
       try {
         const email = await resolverEmailLogin(usuario);
         const { error } = await supabaseBI.auth.signInWithPassword({ email, password: senha });
-        if (error) throw new Error('Usuário ou senha inválidos.');
+        if (error) {
+          fetch('/api/log/login-falhou', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: usuario, motivo: 'usuário ou senha inválidos' }) }).catch(() => {});
+          throw new Error('Usuário ou senha inválidos.');
+        }
 
         const perfil = await obterPerfil();
         if (!perfil) {
+          await Promise.race([registrarLog('logout'), new Promise(r => setTimeout(r, 600))]);
+          fetch('/api/log/login-falhou', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: usuario, motivo: 'sem cadastro de acesso' }) }).catch(() => {});
           await supabaseBI.auth.signOut();
           throw new Error('Usuário sem cadastro de acesso. Fale com o administrador.');
         }
         if (!perfil.ativo) {
+          fetch('/api/log/login-falhou', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: usuario, motivo: 'usuário inativo' }) }).catch(() => {});
           await supabaseBI.auth.signOut();
           throw new Error('Seu usuário está inativo. Fale com o administrador.');
         }
+        await Promise.race([registrarLog('login'), new Promise(r => setTimeout(r, 1000))]);
         location.replace('/inicio.html');
       } catch (err) {
         mostrar(err.message, 'erro');

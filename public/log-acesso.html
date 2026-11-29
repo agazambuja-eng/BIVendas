@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log de acesso · BI Vendas</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="/css/acesso.css">
+</head>
+<body class="acesso-pagina">
+  <header class="acesso-topo so-logado">
+    <h1>Configurações<span>log de acesso</span></h1>
+    <nav class="barra-usuario" id="barraUsuario"></nav>
+  </header>
+  <nav class="submenu-config so-logado" id="submenuConfig"></nav>
+
+  <main class="acesso-conteudo so-logado log-pagina">
+    <div class="usuarios-cabecalho">
+      <h2>Log de acesso</h2>
+      <div class="usuarios-filtros log-filtros">
+        <label>De <input type="date" id="logDe"></label>
+        <label>Até <input type="date" id="logAte"></label>
+        <button type="button" class="acesso-btn" id="btnLogConsultar" onclick="logConsultar()">Consultar</button>
+      </div>
+    </div>
+    <p class="acesso-ajuda">Quem entrou no BI, quando, de onde e o que fez: páginas e abas abertas, consultas, análises com IA e alterações em usuários, metas e configurações. Senhas nunca são registradas. Guardado por 365 dias.</p>
+    <div id="msgLog" class="acesso-msg"></div>
+
+    <div class="log-cards" id="logCards"></div>
+
+    <div class="log-barra">
+      <div class="cfgbi-abas log-abas">
+        <button type="button" data-v="usuarios" class="ativo" onclick="logVisao('usuarios')">👤 Por usuário</button>
+        <button type="button" data-v="eventos" onclick="logVisao('eventos')">📜 Eventos</button>
+      </div>
+      <div class="log-filtros-eventos">
+        <select id="logUsuario" onchange="logFiltrar()"><option value="">Todos os usuários</option></select>
+        <select id="logTipo" onchange="logFiltrar()">
+          <option value="">Todas as ações</option>
+          <option value="acesso">🔑 Acesso (login, páginas, abas)</option>
+          <option value="consulta">🔎 Consultas</option>
+          <option value="ia">🤖 IA</option>
+          <option value="alteracao">✏️ Alterações</option>
+          <option value="erro">⚠️ Erros e logins recusados</option>
+        </select>
+        <input type="search" id="logBusca" placeholder="Buscar (loja, login, IP…)" oninput="logFiltrar()">
+        <button type="button" class="acesso-btn-sec" onclick="logExportar()">⬇ Exportar CSV</button>
+      </div>
+    </div>
+
+    <div id="logUsuarios" class="tabela-card"></div>
+    <div id="logEventos" class="tabela-card" style="display: none;"></div>
+    <div id="logMais" class="log-mais"></div>
+  </main>
+
+  <script src="/js/supabase-config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/log-acesso.js"></script>
+</body>
+</html>

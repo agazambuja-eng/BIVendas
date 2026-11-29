@@ -11,7 +11,7 @@ const IMP_PERMS = {               // cabeçalho normalizado -> permissão
   'acessar bi': 'acessar_bi', 'incluir metas': 'criar_metas', 'criar metas': 'criar_metas',
   'alterar metas': 'alterar_metas', 'excluir metas': 'excluir_metas',
   'solicitar compras': 'solicitar_compras', 'aprovar compras': 'aprovar_compras',
-  'configuracao do bi': 'configurar_bi', 'config bi': 'configurar_bi', 'conexao savwin': 'conexao_savwin', 'administrador': 'gerenciar_usuarios'
+  'configuracao do bi': 'configurar_bi', 'config bi': 'configurar_bi', 'conexao savwin': 'conexao_savwin', 'log de acesso': 'ver_log', log: 'ver_log', 'administrador': 'gerenciar_usuarios'
 };
 const IMP_ABAS = {                // nome digitado (normalizado) -> aba
   dashboard: 'dashboard', 'dashboard executivo': 'dashboard', metas: 'metas',
@@ -235,6 +235,7 @@ async function impExecutar() {
   }
   imp.rodando = false;
   const ok = imp.resultado.filter(x => x.ok).length, erro = imp.resultado.length - ok;
+  registrarLog('usuario_importar', { importados: ok, falhas: erro, logins: imp.resultado.filter(x => x.ok).map(x => x.r.login) });
   const novos = imp.resultado.filter(x => x.ok && x.r.senha).length;
   mensagem('msgImportar', `Pronto: ${ok} importado(s)${erro ? `, ${erro} com falha (veja a coluna Obs.)` : ''}.` +
     (novos ? ' Baixe o Excel com as senhas provisórias para entregar a cada usuário.' : ''), erro ? 'erro' : 'ok');
