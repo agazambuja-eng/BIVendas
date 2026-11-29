@@ -9,6 +9,7 @@
 const PERMS_TODAS = ['acessar_bi', 'criar_metas', 'alterar_metas', 'excluir_metas', 'solicitar_compras', 'aprovar_compras', 'configurar_bi', 'conexao_savwin', 'ver_log', 'gerenciar_usuarios'];
 /** Permissões que dependem de SQL: configurar_bi (14_permissao_configurar_bi.sql) e conexao_savwin (15_permissao_conexao_savwin.sql), ver_log (16_log_acesso.sql). */
 const PERMS_COLUNA_NOVA = ['configurar_bi', 'conexao_savwin', 'ver_log'];
+const SQL_DA_PERMISSAO = { configurar_bi: '14_permissao_configurar_bi.sql', conexao_savwin: '15_permissao_conexao_savwin.sql', ver_log: '16_log_acesso.sql' };
 let PERMS = PERMS_TODAS.filter(p => !PERMS_COLUNA_NOVA.includes(p));
 const CHIPS = {
   acessar_bi: '📊 BI',
@@ -78,7 +79,18 @@ async function carregarUsuarios() {
   usuarios = resUsu.data || [];
   const temColuna = p => usuarios.some(u => Object.prototype.hasOwnProperty.call(u, 'pode_' + p));
   PERMS = PERMS_TODAS.filter(p => !PERMS_COLUNA_NOVA.includes(p) || temColuna(p));
-  PERMS_COLUNA_NOVA.forEach(p => { const chk = $('perm_' + p); if (chk) chk.closest('label').style.display = temColuna(p) ? '' : 'none'; });
+  // sem a coluna no banco: o checkbox aparece desativado, dizendo qual SQL falta rodar
+  PERMS_COLUNA_NOVA.forEach(p => {
+    const chk = $('perm_' + p);
+    if (!chk) return;
+    const label = chk.closest('label'), ok = temColuna(p);
+    chk.disabled = !ok;
+    if (!ok) chk.checked = false;
+    label.classList.toggle('perm-sem-sql', !ok);
+    let aviso = label.querySelector('.perm-aviso-sql');
+    if (!ok && !aviso) { aviso = document.createElement('small'); aviso.className = 'perm-aviso-sql'; label.appendChild(aviso); }
+    if (aviso) { aviso.textContent = ok ? '' : ` · rode no Supabase: database/${SQL_DA_PERMISSAO[p]}`; aviso.style.display = ok ? 'none' : ''; }
+  });
   lojasPorUsuario = {};
   (resLojasUsu.data || []).forEach(r => {
     (lojasPorUsuario[r.usuario_id] = lojasPorUsuario[r.usuario_id] || []).push(Number(r.loja_codigo));
