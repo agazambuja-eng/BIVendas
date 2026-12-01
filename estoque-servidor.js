@@ -220,8 +220,10 @@ function situacaoEstoque(headers, forcar) {
   return { carregando: 0 };
 }
 
-function registrarRotaEstoque(app, { exigirUsuario, restringirLojas, headersSavwin }) {
-  app.post('/consultaestoque', exigirUsuario('acessar_bi'), restringirLojas, async (req, res) => {
+function registrarRotaEstoque(app, { exigirUsuario, restringirLojas, headersSavwin, exigirAba }) {
+  // aba Produtos parados: respeita o acesso por aba do usuário
+  const abaParados = (req, res, next) => (req.body && req.body.ORIGEM === 'parados' && exigirAba ? exigirAba('parados')(req, res, next) : next());
+  app.post('/consultaestoque', exigirUsuario('acessar_bi'), abaParados, restringirLojas, async (req, res) => {
     try {
       const pedidas = String((req.body && req.body.LOJAS) || '')
         .split(/[,;\s]+/).map(codigoLoja).filter(Boolean);

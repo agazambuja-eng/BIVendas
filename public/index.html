@@ -82,6 +82,7 @@
   <button type="button" onclick="mudarAba('comparativo')" id="btnAbaComparativo" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">📈 <span id="rotuloAbaComparativo">Comparativo 3 meses</span></button>
   <button type="button" onclick="mudarAba('comissao')" id="btnAbaComissao" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">💰 Comissão</button>
   <button type="button" onclick="mudarAba('cmv')" id="btnAbaCmv" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🧾 CMV</button>
+  <button type="button" onclick="mudarAba('parados')" id="btnAbaParados" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🧊 Produtos parados</button>
   <button type="button" onclick="mudarAba('detalhes')" id="btnAbaDetalhes" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🔍 Detalhes de Vendas (Período)</button>
 </div>
   
@@ -643,6 +644,30 @@
   </div>
 
   <!-- === ABA 3: DETALHES DE VENDAS (PERÍODO) / AUDITORIA DE PRODUTOS === -->
+  <!-- === ABA: PRODUTOS PARADOS (estoque de hoje sem venda desde a data escolhida) === -->
+  <div id="conteudoAbaParados" style="display: none; flex-direction: column; gap: 15px;">
+    <div style="background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd;">
+      <div class="cm-cab">
+        <h3 style="margin: 0; color: #333; font-size: 16px;">🧊 Produtos parados <small class="arm-sub">estoque de hoje sem venda desde a data · lojas da consulta</small></h3>
+      </div>
+      <div class="cmv-filtros pp-filtros">
+        <label>Sem venda desde <input type="date" id="ppDesde" onchange="ppDesenhar()"></label>
+        <label class="pp-check" title="Deixa de fora o que chegou depois da data (comprado recentemente ainda não teve tempo de vender)"><input type="checkbox" id="ppSoComprados" checked onchange="ppDesenhar()"> só o que foi comprado antes dessa data</label>
+        <label>Tipo <select id="ppTipo" onchange="ppDesenhar()"><option value="">Todos os tipos</option></select></label>
+        <button type="button" id="ppBtnAtualizar" class="btn-comparar-lojas" onclick="ppCarregar(true)">🔄 Atualizar estoque</button>
+        <small id="ppInfo" class="cm-nota"></small>
+      </div>
+      <div id="ppStatus" class="ee-status" style="display: none;"></div>
+      <div id="ppCards" class="cm-cards pp-cards"></div>
+      <div class="ca-alternar cmv-subabas" id="ppVisao">
+        <button type="button" data-v="resumo" class="ativo" onclick="ppEscolherVisao('resumo')">📊 Por loja e grife</button>
+        <button type="button" data-v="produto" onclick="ppEscolherVisao('produto')">📋 Por produto</button>
+      </div>
+      <div id="ppGrade"><p class="gx-vazio">Abrindo a aba, o BI busca o estoque das lojas da consulta.</p></div>
+      <p class="cm-nota pp-nota">Parado = tem estoque hoje e não vendeu desde a data (ou nunca vendeu). A API traz o estoque de <b>hoje</b>, a data da última venda e da última compra; transferências entre lojas não aparecem.</p>
+    </div>
+  </div>
+
   <div id="conteudoAbaDetalhes" style="display: none; flex-direction: column; gap: 15px; background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd;">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px;">
       <h3 style="margin: 0; color: #333; font-size: 16px;">Auditoria Completa de Itens por OS (API Bruta)</h3>
@@ -942,5 +967,6 @@
   <script src="/js/cmv-ia.js"></script>
   <script src="/js/tour.js"></script>
   <script src="/js/tour-bi.js"></script>
+  <script src="/js/produtos-parados.js"></script>
 </body>
 </html>

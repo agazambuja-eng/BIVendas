@@ -243,7 +243,7 @@ app.post("/consulta-contas-pagar", exigirUsuario("acessar_bi"), exigirAba("cmv")
 });
 
 // 4. Estoque (EstoqueAnaliticoGrid) · módulo Estoque encalhado
-registrarRotaEstoque(app, { exigirUsuario, restringirLojas, headersSavwin: HEADERS_SAVWIN });
+registrarRotaEstoque(app, { exigirUsuario, restringirLojas, exigirAba, headersSavwin: HEADERS_SAVWIN });
 
 // 5. Estoque pelo painel do SavWin (acesso de cada usuário: identificadorsav/loginsav/senhasav)
 registrarRotasPainelSavwin(app, { exigirUsuario, restringirLojas, exigirAba, chamarSupabaseAdmin, cachePerfis });
