@@ -62,6 +62,10 @@ const TOUR_ABAS = {
     { alvo: '#conteudoAbaCmv > :first-child', titulo: '🧾 CMV', texto: 'Contas a pagar do SavWin das lojas da consulta, de hoje até 6 meses.' },
     { alvo: '#cmvSubabas', titulo: '📑 Três visões', texto: '<b>Análise CMV</b> (loja × mês), <b>Relatório contas a pagar</b> (parcela a parcela) e <b>Compras com IA</b> (quanto e de quais grifes comprar).' }
   ],
+  parados: [
+    { alvo: '#conteudoAbaParados > :first-child', titulo: '🧊 Produtos parados', texto: 'O que tem em estoque <b>hoje</b> e não vende desde a data escolhida, com a última compra e a última venda de cada produto.' },
+    { alvo: '#ppCards', titulo: '💸 Quanto está parado', texto: 'Peças, custo parado, o que nunca vendeu e quanto do estoque isso representa. <b>Por loja e grife</b> resume; <b>Por produto</b> lista item a item.' }
+  ],
   detalhes: [
     { alvo: '#conteudoAbaDetalhes > :first-child', titulo: '🔍 Detalhes de Vendas', texto: 'Cada item de cada OS do período, para conferir. Filtre as colunas como no Excel e exporte.' }
   ]

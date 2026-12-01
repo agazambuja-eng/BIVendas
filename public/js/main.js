@@ -92,7 +92,7 @@ async function carregarAcessoIA() {
 }
 
 // --- ABAS LIBERADAS PARA O USUÁRIO (usuarios.abas_bloqueadas) ---
-const BOTOES_ABAS = { dashboard: 'btnAbaDashboard', metas: 'btnAbaMetas', cards: 'btnAbaCards', produtos: 'btnAbaProdutos', comparativo: 'btnAbaComparativo', comissao: 'btnAbaComissao', cmv: 'btnAbaCmv', detalhes: 'btnAbaDetalhes' };
+const BOTOES_ABAS = { dashboard: 'btnAbaDashboard', metas: 'btnAbaMetas', cards: 'btnAbaCards', produtos: 'btnAbaProdutos', comparativo: 'btnAbaComparativo', comissao: 'btnAbaComissao', cmv: 'btnAbaCmv', parados: 'btnAbaParados', detalhes: 'btnAbaDetalhes' };
 const abaDoUsuario = aba => typeof abaLiberada !== 'function' || abaLiberada(aba);
 function aplicarAbasDoUsuario() {
   Object.entries(BOTOES_ABAS).forEach(([aba, id]) => {
@@ -135,6 +135,11 @@ function mudarAba(aba) {
   if (conteudoCmv) conteudoCmv.style.display = aba === 'cmv' ? "flex" : "none";
   if (btnCmv) { btnCmv.style.background = aba === 'cmv' ? "#0078d7" : "#e0e0e0"; btnCmv.style.color = aba === 'cmv' ? "#fff" : "#333"; }
   if (aba === 'cmv' && typeof cmvAoAbrir === 'function') cmvAoAbrir();
+  const btnParados = document.getElementById("btnAbaParados");
+  const conteudoParados = document.getElementById("conteudoAbaParados");
+  if (conteudoParados) conteudoParados.style.display = aba === 'parados' ? "flex" : "none";
+  if (btnParados) { btnParados.style.background = aba === 'parados' ? "#0078d7" : "#e0e0e0"; btnParados.style.color = aba === 'parados' ? "#fff" : "#333"; }
+  if (aba === 'parados' && typeof ppAoAbrir === 'function') ppAoAbrir();
 
   conteudoCards.style.display = "none";
   conteudoDashboard.style.display = "none";
@@ -173,7 +178,7 @@ function mudarAba(aba) {
   }
 
   // Classe da aba ativa (usada pelo tema escuro)
-  const idsBotoes = { cards: 'btnAbaCards', dashboard: 'btnAbaDashboard', metas: 'btnAbaMetas', produtos: 'btnAbaProdutos', comparativo: 'btnAbaComparativo', comissao: 'btnAbaComissao', cmv: 'btnAbaCmv', detalhes: 'btnAbaDetalhes' };
+  const idsBotoes = { cards: 'btnAbaCards', dashboard: 'btnAbaDashboard', metas: 'btnAbaMetas', produtos: 'btnAbaProdutos', comparativo: 'btnAbaComparativo', comissao: 'btnAbaComissao', cmv: 'btnAbaCmv', parados: 'btnAbaParados', detalhes: 'btnAbaDetalhes' };
   document.querySelectorAll('#biTabsHeader button').forEach(b => b.classList.toggle('aba-ativa', b.id === idsBotoes[aba]));
   // no celular/tablet a barra de abas rola: mantém a aba ativa à vista
   const ativa = document.getElementById(idsBotoes[aba]);
