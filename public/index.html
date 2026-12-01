@@ -418,6 +418,25 @@
       </div>
     </section>
 
+    <section id="secaoLentesRel" class="secao-prod">
+      <div class="secao-prod-cab" onclick="alternarSecaoProdutos('secaoLentesRel')" title="Clique para abrir ou fechar">
+        <h3><span class="secao-prod-seta">▸</span> 👓 Lentes · fornecedor, família, grife e lente <small id="subLentesRel" class="arm-sub"></small></h3>
+        <div id="lrVisao" class="ca-alternar" onclick="event.stopPropagation()">
+          <button type="button" data-v="resumo" class="ativo" onclick="lrEscolherVisao('resumo')">Resumo</button>
+          <button type="button" data-v="itens" onclick="lrEscolherVisao('itens')">Itens da API</button>
+        </div>
+      </div>
+      <div class="secao-prod-corpo">
+        <div class="lr-caixa" style="background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd;">
+          <div class="lr-topo">
+            <p id="lrCampos" class="lr-campos"></p>
+            <label class="lr-todos" title="Mostra também serviços, acessórios e outros itens que não são armação, para conferir se alguma lente ficou de fora"><input type="checkbox" onchange="lrAlternarTodos(this)"> Incluir outros itens (não armação)</label>
+          </div>
+          <div id="lrGrade"></div>
+        </div>
+      </div>
+    </section>
+
     <section id="secaoEstoqueEnc" class="secao-prod">
       <div class="secao-prod-cab" onclick="alternarSecaoProdutos('secaoEstoqueEnc')" title="Clique para abrir ou fechar">
         <h3><span class="secao-prod-seta">▸</span> 📦 Estoque encalhado <small class="arm-sub">painel de estoque do SavWin · suas lojas</small></h3>
@@ -943,6 +962,7 @@
   <script src="/js/encalhe-loja.js"></script>
   <script src="/js/comissao.js"></script>
   <script src="/js/grade-excel.js"></script>
+  <script src="/js/lentes-relatorio.js"></script>
   <script src="/js/cmv.js"></script>
   <script src="/js/cmv-ia.js"></script>
   <script src="/js/tour.js"></script>
