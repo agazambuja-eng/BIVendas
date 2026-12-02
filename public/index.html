@@ -648,9 +648,10 @@
   <div id="conteudoAbaParados" style="display: none; flex-direction: column; gap: 15px;">
     <div style="background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd;">
       <div class="cm-cab">
-        <h3 style="margin: 0; color: #333; font-size: 16px;">🧊 Produtos parados <small class="arm-sub">estoque de hoje sem venda desde a data · lojas da consulta</small></h3>
+        <h3 style="margin: 0; color: #333; font-size: 16px;">🧊 Produtos parados <small class="arm-sub">estoque de hoje sem venda desde a data</small></h3>
       </div>
       <div class="cmv-filtros pp-filtros">
+        <label>Loja <select id="ppLoja" onchange="ppDesenhar()"><option value="">Todas as minhas lojas</option></select></label>
         <label>Sem venda desde <input type="date" id="ppDesde" onchange="ppDesenhar()"></label>
         <label class="pp-check" title="Deixa de fora o que chegou depois da data (comprado recentemente ainda não teve tempo de vender)"><input type="checkbox" id="ppSoComprados" checked onchange="ppDesenhar()"> só o que foi comprado antes dessa data</label>
         <label>Tipo <select id="ppTipo" onchange="ppDesenhar()"><option value="">Todos os tipos</option></select></label>

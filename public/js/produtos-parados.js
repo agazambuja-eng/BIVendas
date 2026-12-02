@@ -8,7 +8,7 @@
  * ou nunca vendeu). Opcional: só o que foi comprado antes da data (ignora o que chegou depois).
  * Duas visões na grade padrão: por loja × tipo × grife (resumo) e por produto.
  */
-const pp = { base: null, quando: '', carregando: false, visao: 'resumo', lojasCarregadas: '' };
+const pp = { base: null, quando: '', carregando: false, visao: 'resumo', lojaEscolhida: false };
 const ppGrade = new GradeExcel('ppGrade', { nomeArquivo: 'produtos_parados', porPagina: 300 });
 
 const ppISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -30,11 +30,18 @@ function ppDataPadrao() {
   if (el && !el.value) { const d = new Date(); d.setDate(d.getDate() - 180); el.value = ppISO(d); }
 }
 
-/** Ao abrir a aba: carrega se ainda não carregou (ou se mudaram as lojas da consulta). */
+/**
+ * Ao abrir a aba: carrega uma vez o estoque de TODAS as lojas do usuário (a SavWin devolve
+ * todas de qualquer jeito); a loja escolhida no seletor só filtra a tela, na hora.
+ * Se a consulta do BI tiver uma loja só, ela já vem escolhida.
+ */
 function ppAoAbrir() {
   ppDataPadrao();
+  const consulta = ppLojas();
+  const sel = document.getElementById('ppLoja');
+  if (sel && !pp.lojaEscolhida && consulta.length === 1) sel.dataset.querer = consulta[0];
   if (pp.carregando) return;
-  if (!pp.base || pp.lojasCarregadas !== ppLojas().join(',')) ppCarregar(false);
+  if (!pp.base) ppCarregar(false); else { ppMontarLojas(); ppDesenhar(); }
 }
 
 async function ppCarregar(atualizar) {
@@ -42,7 +49,6 @@ async function ppCarregar(atualizar) {
   pp.carregando = true;
   const bt = document.getElementById('ppBtnAtualizar');
   if (bt) { bt.disabled = true; bt.textContent = '⏳ Buscando…'; }
-  const lojas = ppLojas();
   const t0 = Date.now();
   const timer = setInterval(() => ppStatus(`⏳ Buscando o estoque de todas as lojas na SavWin… ${Math.round((Date.now() - t0) / 1000)} s <small>(a primeira vez pode levar alguns minutos; depois fica guardado por 30 min)</small>`), 1000);
   ppStatus('⏳ Buscando o estoque na SavWin…');
@@ -52,7 +58,7 @@ async function ppCarregar(atualizar) {
     while (true) {
       const resp = await fetchAutenticado('/consultaestoque', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ LOJAS: lojas.join(','), ATUALIZAR: forcar, ORIGEM: 'parados' })
+        body: JSON.stringify({ LOJAS: '', ATUALIZAR: forcar, ORIGEM: 'parados' })   // todas as lojas liberadas ao usuário
       });
       forcar = false;
       corpo = await resp.json().catch(() => ({}));
@@ -74,8 +80,8 @@ async function ppCarregar(atualizar) {
       ultVenda: l[c.ultVenda] || '', ultCompra: l[c.ultCompra] || ''
     }));
     pp.quando = corpo.quando || '';
-    pp.lojasCarregadas = lojas.join(',');
     ppStatus('');
+    ppMontarLojas();
     ppMontarTipos();
     ppDesenhar();
   } catch (e) {
@@ -85,6 +91,22 @@ async function ppCarregar(atualizar) {
     pp.carregando = false;
     if (bt) { bt.disabled = false; bt.textContent = '🔄 Atualizar estoque'; }
   }
+}
+
+function ppNomeLoja(id) {
+  const l = (typeof lojasDisponiveis !== 'undefined' ? lojasDisponiveis : []).find(x => String(x.id) === String(id));
+  const nome = l ? String(l.nome || '').replace(/^0*\d+\s*[-–]?\s*/, '').trim() : '';
+  return nome ? `${id} · ${nome}` : `Loja ${id}`;
+}
+function ppMontarLojas() {
+  const sel = document.getElementById('ppLoja');
+  if (!sel || !pp.base) return;
+  const atual = sel.dataset.querer || sel.value;
+  delete sel.dataset.querer;
+  const lojas = [...new Set(pp.base.map(r => r.loja))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  sel.innerHTML = `<option value="">Todas as minhas lojas (${lojas.length})</option>` + lojas.map(l => `<option value="${escHTML(l)}">${escHTML(ppNomeLoja(l))}</option>`).join('');
+  sel.value = lojas.includes(atual) ? atual : '';
+  if (!sel.dataset.ligado) { sel.dataset.ligado = '1'; sel.addEventListener('change', () => { pp.lojaEscolhida = true; }); }
 }
 
 function ppMontarTipos() {
@@ -101,8 +123,10 @@ function ppParados() {
   const desde = (document.getElementById('ppDesde') || {}).value || '';
   const soComprados = !!(document.getElementById('ppSoComprados') || {}).checked;
   const tipo = (document.getElementById('ppTipo') || {}).value || '';
+  const loja = (document.getElementById('ppLoja') || {}).value || '';
   return (pp.base || []).filter(r =>
     r.estoque > 0 &&
+    (!loja || r.loja === loja) &&
     (!tipo || (r.tipo || '(sem tipo)') === tipo) &&
     (!r.ultVenda || r.ultVenda < desde) &&
     (!soComprados || !r.ultCompra || r.ultCompra < desde));
@@ -113,7 +137,8 @@ function ppDesenhar() {
   const desde = (document.getElementById('ppDesde') || {}).value || '';
   const lista = ppParados();
   const tipo = (document.getElementById('ppTipo') || {}).value || '';
-  const universo = pp.base.filter(r => r.estoque > 0 && (!tipo || (r.tipo || '(sem tipo)') === tipo));
+  const loja = (document.getElementById('ppLoja') || {}).value || '';
+  const universo = pp.base.filter(r => r.estoque > 0 && (!loja || r.loja === loja) && (!tipo || (r.tipo || '(sem tipo)') === tipo));
   const custoTotalEstoque = universo.reduce((t, r) => t + r.custo, 0);
   const pecas = lista.reduce((t, r) => t + r.estoque, 0);
   const custo = lista.reduce((t, r) => t + r.custo, 0);
