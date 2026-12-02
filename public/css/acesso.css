@@ -532,3 +532,33 @@ html:has(body.compras-escuro) { background: #080b1f; }
 .log-mais { text-align: center; margin: 12px 0; }
 @media (max-width: 900px) { .log-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .log-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .log-filtros-eventos input[type="search"] { min-width: 0; width: 100%; } }
+
+/* ===== Usuários › Matriz de acessos ===== */
+#usuVisao { margin: 0 0 10px; }
+.mx-topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.mx-visoes { display: inline-flex; border: 1px solid #d0d7e2; border-radius: 8px; overflow: hidden; }
+.mx-visoes button { border: 0; background: #fff; padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer; color: #333; font-family: inherit; }
+.mx-visoes button + button { border-left: 1px solid #d0d7e2; }
+.mx-visoes button.ativo { background: var(--azul); color: #fff; }
+.mx-pendentes { margin-left: auto; font-size: 13px; color: #6b7280; }
+.mx-pendentes.tem { color: #8a5a00; font-weight: 700; }
+.mx-grade { max-height: 70vh; overflow: auto; }
+.mx-tabela { border-collapse: separate; border-spacing: 0; font-size: 12.5px; min-width: 100%; }
+.mx-tabela th, .mx-tabela td { border-bottom: 1px solid #eef1f5; padding: 6px 8px; }
+.mx-tabela thead th { position: sticky; top: 0; z-index: 2; background: #f5f7fa; border-bottom: 1px solid var(--borda); vertical-align: bottom; }
+.mx-tabela .mx-nome { position: sticky; left: 0; z-index: 1; background: #fff; text-align: left; min-width: 190px; max-width: 240px; font-weight: 600; }
+.mx-tabela thead .mx-nome { z-index: 3; background: #f5f7fa; }
+.mx-tabela .mx-nome small { display: block; font-weight: normal; color: #6b7280; font-size: 11px; }
+.mx-col { text-align: center; min-width: 74px; }
+.mx-col button { border: 0; background: none; font: inherit; font-weight: 700; font-size: 12px; color: #374151; cursor: pointer; padding: 2px 4px; border-radius: 6px; line-height: 1.25; }
+.mx-col button:hover { background: #e6efff; color: var(--azul); }
+.mx-col small { display: block; font-weight: normal; color: #9aa0a6; font-size: 10.5px; }
+.mx-cel { text-align: center; }
+.mx-cel input { width: 17px; height: 17px; cursor: pointer; accent-color: var(--azul); }
+.mx-travado input { cursor: not-allowed; opacity: .7; }
+.mx-tabela tbody tr:hover td, .mx-tabela tbody tr:hover .mx-nome { background: #f5f9ff; }
+.mx-tabela tr.mx-alterado td, .mx-tabela tr.mx-alterado .mx-nome { background: #fff8e1; }
+.mx-tabela tr.inativo .mx-nome { color: #9aa0a6; }
+@media (max-width: 560px) { .mx-pendentes { margin-left: 0; width: 100%; } .mx-tabela .mx-nome { min-width: 140px; } }
+.acesso-conteudo.mx-largo { max-width: 1320px; }
+.mx-col button em { display: block; font-style: normal; font-weight: normal; font-size: 10.5px; color: #6b7280; }
