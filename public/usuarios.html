@@ -24,15 +24,36 @@
         <button type="button" class="acesso-btn" onclick="abrirFormUsuario()">+ Novo usuário</button>
       </div>
     </div>
+    <div class="cfgbi-abas" id="usuVisao">
+      <button type="button" data-v="lista" class="ativo" onclick="usuVisao('lista')">👤 Lista de usuários</button>
+      <button type="button" data-v="matriz" onclick="usuVisao('matriz')" title="Todos os usuários × acessos, abas e lojas numa grade só, para alterar vários de uma vez">🧩 Matriz de acessos</button>
+    </div>
     <div id="msgUsuarios" class="acesso-msg"></div>
 
-    <div class="tabela-card">
-      <table class="tabela-usuarios">
-        <thead>
-          <tr><th>Nome</th><th>Login</th><th>Acessos</th><th>Lojas</th><th>Situação</th><th>Ações</th></tr>
-        </thead>
-        <tbody id="corpoUsuarios"><tr><td colspan="6">Carregando...</td></tr></tbody>
-      </table>
+    <div id="visaoLista">
+      <div class="tabela-card">
+        <table class="tabela-usuarios">
+          <thead>
+            <tr><th>Nome</th><th>Login</th><th>Acessos</th><th>Lojas</th><th>Situação</th><th>Ações</th></tr>
+          </thead>
+          <tbody id="corpoUsuarios"><tr><td colspan="6">Carregando...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="visaoMatriz" style="display: none;">
+      <div class="mx-topo">
+        <div class="ca-alternar mx-visoes" id="mxVisoes">
+          <button type="button" data-v="acessos" class="ativo" onclick="mxVisao('acessos')">🔑 Acessos</button>
+          <button type="button" data-v="abas" onclick="mxVisao('abas')">🗂️ Abas do BI</button>
+          <button type="button" data-v="lojas" onclick="mxVisao('lojas')">🏬 Lojas</button>
+        </div>
+        <span id="mxPendentes" class="mx-pendentes">Nenhuma alteração pendente</span>
+        <button type="button" class="acesso-btn-sec" id="btnMxDescartar" onclick="mxDescartar()" disabled>Descartar</button>
+        <button type="button" class="acesso-btn" id="btnMxSalvar" onclick="mxSalvar()" disabled>💾 Salvar alterações</button>
+      </div>
+      <p class="acesso-ajuda">Marque e desmarque direto na grade. Clique no <b>nome da coluna</b> para marcar ou desmarcar a coluna inteira (só os usuários que aparecem na busca). Linhas alteradas ficam em amarelo; nada é gravado até clicar em <b>Salvar alterações</b>.</p>
+      <div id="mxGrade" class="tabela-card mx-grade"></div>
     </div>
   </main>
 
@@ -139,5 +160,6 @@
   <script src="/js/auth.js"></script>
   <script src="/js/usuarios.js"></script>
   <script src="/js/usuarios-importar.js"></script>
+  <script src="/js/usuarios-matriz.js"></script>
 </body>
 </html>

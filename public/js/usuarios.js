@@ -160,6 +160,7 @@ function renderizarUsuarios() {
       </td>
     </tr>`;
   }).join('');
+  if (typeof renderizarMatriz === 'function' && $('visaoMatriz') && $('visaoMatriz').style.display !== 'none') renderizarMatriz();
 }
 
 // ------------------------------------------------------ novo / editar
