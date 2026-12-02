@@ -618,6 +618,8 @@ async function consultar() {
   if (typeof cmAutoCarregar === 'function' && abaDoUsuario('comissao')) setTimeout(cmAutoCarregar, 0);
   // CMV (contas a pagar): mesmas lojas, vencimento de hoje a 6 meses
   if (typeof cmvAutoCarregar === 'function' && abaDoUsuario('cmv')) setTimeout(cmvAutoCarregar, 0);
+  // Produtos parados: o estoque (pesado) começa a vir por baixo, para estar pronto ao abrir a aba
+  if (typeof ppAutoCarregar === 'function' && abaDoUsuario('parados')) setTimeout(ppAutoCarregar, 1500);
 
   try {
     const [resGrid, resPagamentos] = await Promise.all([

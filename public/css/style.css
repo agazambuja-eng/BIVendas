@@ -832,6 +832,17 @@ th.filtrada { color: #5ee7ff !important; }
 .pp-filtros .pp-check input { width: auto; margin: 0; }
 .pp-filtros select { padding: 6px 8px; border-radius: 6px; }
 .pp-cards { margin: 10px 0; }
+.pp-lojas-campo { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 210px; }
+.pp-lojas-campo .pp-rotulo { font-weight: bold; font-size: 13px; }
+.pp-painel-lojas { left: 0; right: auto; width: 300px; }
+.pp-painel-lojas .tv-item .pp-so { margin-left: auto; font-size: 11px; padding: 2px 4px; opacity: .8; }
+.pp-badge { margin-left: 6px; font-size: 12px; }
+.pp-aviso { z-index: 9985; }
+.cmv-filtros .pp-painel-lojas label.tv-item { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; margin: 0; font-weight: normal; }
+.cmv-filtros .pp-painel-lojas label.tv-item span { flex: 1; text-align: left; }
+#ppAvisoPronto button { border: 0; border-radius: 9px; padding: 8px 12px; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 13px; box-shadow: none; }
+#ppAvisoPronto .tour-convite-sim { background: linear-gradient(90deg, #4f7cff, #8a5cff); color: #fff; }
+#ppAvisoPronto .tour-convite-nao { background: rgba(255, 255, 255, 0.1); color: #c9cff5; }
 .pp-nota { display: block; margin-top: 8px; }
 .cm-card { display: flex; flex-direction: column; gap: 3px; padding: 11px 13px; border-radius: 10px; border: 1px solid rgba(94,231,255,.22); background: rgba(10,14,40,.55); }
 .cm-card span { font-size: 11px; color: #8a93c9; text-transform: uppercase; letter-spacing: .03em; }

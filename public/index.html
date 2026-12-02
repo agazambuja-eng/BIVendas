@@ -82,7 +82,7 @@
   <button type="button" onclick="mudarAba('comparativo')" id="btnAbaComparativo" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">📈 <span id="rotuloAbaComparativo">Comparativo 3 meses</span></button>
   <button type="button" onclick="mudarAba('comissao')" id="btnAbaComissao" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">💰 Comissão</button>
   <button type="button" onclick="mudarAba('cmv')" id="btnAbaCmv" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🧾 CMV</button>
-  <button type="button" onclick="mudarAba('parados')" id="btnAbaParados" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🧊 Produtos parados</button>
+  <button type="button" onclick="mudarAba('parados')" id="btnAbaParados" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🧊 Produtos parados<span id="ppBadge" class="pp-badge" style="display: none;"></span></button>
   <button type="button" onclick="mudarAba('detalhes')" id="btnAbaDetalhes" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🔍 Detalhes de Vendas (Período)</button>
 </div>
   
@@ -651,7 +651,18 @@
         <h3 style="margin: 0; color: #333; font-size: 16px;">🧊 Produtos parados <small class="arm-sub">estoque de hoje sem venda desde a data</small></h3>
       </div>
       <div class="cmv-filtros pp-filtros">
-        <label>Loja <select id="ppLoja" onchange="ppDesenhar()"><option value="">Todas as minhas lojas</option></select></label>
+        <div class="pp-lojas-campo">
+          <span class="pp-rotulo">Lojas</span>
+          <button type="button" id="ppBtnLojas" class="tv-botao" onclick="ppAbrirLojas(event)"><span class="pp-lojas-resumo">Todas</span> <span class="tv-seta">▾</span></button>
+          <div id="ppPainelLojas" class="tv-painel pp-painel-lojas" style="display: none;" onclick="event.stopPropagation()">
+            <div class="tv-acoes">
+              <button type="button" class="tv-link" onclick="ppMarcarLojas(true)">Marcar todas</button>
+              <button type="button" class="tv-link" onclick="ppMarcarLojas(false)">Desmarcar todas</button>
+            </div>
+            <div id="ppListaLojas" class="tv-lista"></div>
+            <p class="tv-nota">Toque em <b>só esta</b> para ver uma loja. Trocar as lojas filtra na hora, sem buscar de novo.</p>
+          </div>
+        </div>
         <label>Sem venda desde <input type="date" id="ppDesde" onchange="ppDesenhar()"></label>
         <label class="pp-check" title="Deixa de fora o que chegou depois da data (comprado recentemente ainda não teve tempo de vender)"><input type="checkbox" id="ppSoComprados" checked onchange="ppDesenhar()"> só o que foi comprado antes dessa data</label>
         <label>Tipo <select id="ppTipo" onchange="ppDesenhar()"><option value="">Todos os tipos</option></select></label>

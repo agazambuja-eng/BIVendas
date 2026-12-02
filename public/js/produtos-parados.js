@@ -8,7 +8,7 @@
  * ou nunca vendeu). Opcional: só o que foi comprado antes da data (ignora o que chegou depois).
  * Duas visões na grade padrão: por loja × tipo × grife (resumo) e por produto.
  */
-const pp = { base: null, quando: '', carregando: false, visao: 'resumo', lojaEscolhida: false };
+const pp = { base: null, quando: '', carregando: false, visao: 'resumo', lojasSel: null, lojasDaConsulta: '', pediu: false };
 const ppGrade = new GradeExcel('ppGrade', { nomeArquivo: 'produtos_parados', porPagina: 300 });
 
 const ppISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -19,10 +19,10 @@ const ppN = v => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits:
 
 function ppStatus(html) { const el = document.getElementById('ppStatus'); if (el) { el.innerHTML = html || ''; el.style.display = html ? '' : 'none'; } }
 
+/** Lojas escolhidas no filtro do topo do BI (vazio = todas as lojas do usuário). */
 function ppLojas() {
-  if (typeof cmvLojas === 'function') return cmvLojas();
-  const c = typeof ultimaConsultaBI !== 'undefined' && ultimaConsultaBI ? ultimaConsultaBI.lojas : '';
-  return String(c || '').split(/[,;\s]+/).map(x => x.replace(/\D/g, '')).filter(Boolean);
+  const campo = (document.getElementById('lojas') || {}).value || '';
+  return String(campo).split(/[,;\s]+/).map(x => x.replace(/\D/g, '')).filter(Boolean);
 }
 
 function ppDataPadrao() {
@@ -30,28 +30,102 @@ function ppDataPadrao() {
   if (el && !el.value) { const d = new Date(); d.setDate(d.getDate() - 180); el.value = ppISO(d); }
 }
 
+// ------------------------------------------------------------ lojas (marcar / desmarcar)
+/** Lojas que o usuário pode ver (as do cadastro, já filtradas pelo acesso dele). */
+function ppLojasDoUsuario() {
+  const l = (typeof lojasDisponiveis !== 'undefined' ? lojasDisponiveis : []).map(x => String(x.id).replace(/\D/g, '')).filter(Boolean);
+  const base = pp.base ? [...new Set(pp.base.map(r => r.loja))] : [];
+  return [...new Set([...l, ...base])].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+}
+/** Começa com as lojas da consulta do BI (ou todas); refaz quando a consulta muda. */
+function ppSincronizarLojas() {
+  const consulta = ppLojas().join(',');
+  if (pp.lojasSel && pp.lojasDaConsulta === consulta) return;
+  pp.lojasDaConsulta = consulta;
+  const todas = ppLojasDoUsuario();
+  pp.lojasSel = new Set(consulta ? consulta.split(',').filter(l => !todas.length || todas.includes(l)) : todas);
+  if (!pp.lojasSel.size) pp.lojasSel = new Set(todas);
+}
+function ppDesenharLojas() {
+  const todas = ppLojasDoUsuario();
+  const lista = document.getElementById('ppListaLojas');
+  if (lista) lista.innerHTML = todas.map(l => `<label class="tv-item">
+      <input type="checkbox" value="${escHTML(l)}" ${pp.lojasSel && pp.lojasSel.has(l) ? 'checked' : ''} onchange="ppMarcarLoja(this)">
+      <span>${escHTML(ppNomeLoja(l))}</span>
+      <button type="button" class="tv-link pp-so" onclick="ppSoLoja('${escHTML(l)}')">só esta</button></label>`).join('') || '<p class="tv-nota">Nenhuma loja liberada.</p>';
+  const res = document.querySelector('#ppBtnLojas .pp-lojas-resumo');
+  const n = pp.lojasSel ? pp.lojasSel.size : 0;
+  if (res) res.textContent = !n ? 'Nenhuma' : n === todas.length ? `Todas (${n})` : n <= 3 ? [...pp.lojasSel].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })).join(', ') : `${n} de ${todas.length} lojas`;
+  const bt = document.getElementById('ppBtnLojas');
+  if (bt) bt.classList.toggle('tv-filtrando', n > 0 && n < todas.length);
+}
+function ppAbrirLojas(e) {
+  if (e) e.stopPropagation();
+  const p = document.getElementById('ppPainelLojas');
+  if (!p) return;
+  const abrir = p.style.display === 'none';
+  p.style.display = abrir ? '' : 'none';
+  if (abrir) { ppDesenharLojas(); setTimeout(() => document.addEventListener('click', ppFecharLojas, { once: true }), 0); }
+}
+function ppFecharLojas() { const p = document.getElementById('ppPainelLojas'); if (p) p.style.display = 'none'; }
+function ppMarcarLoja(cb) { if (cb.checked) pp.lojasSel.add(cb.value); else pp.lojasSel.delete(cb.value); ppDesenharLojas(); ppDesenhar(); }
+function ppMarcarLojas(marcar) { pp.lojasSel = new Set(marcar ? ppLojasDoUsuario() : []); ppDesenharLojas(); ppDesenhar(); }
+function ppSoLoja(l) { pp.lojasSel = new Set([l]); ppDesenharLojas(); ppDesenhar(); ppFecharLojas(); }
+
+// ------------------------------------------------------------ carregar (em segundo plano)
 /**
- * Ao abrir a aba: carrega uma vez o estoque de TODAS as lojas do usuário (a SavWin devolve
- * todas de qualquer jeito); a loja escolhida no seletor só filtra a tela, na hora.
- * Se a consulta do BI tiver uma loja só, ela já vem escolhida.
+ * Ao abrir a aba: o estoque de TODAS as lojas do usuário é buscado uma vez (a SavWin devolve
+ * todas de qualquer jeito); marcar/desmarcar lojas só filtra a tela, na hora.
+ * A busca roda por baixo: dá para usar as outras abas, e avisamos quando terminar.
  */
 function ppAoAbrir() {
   ppDataPadrao();
-  const consulta = ppLojas();
-  const sel = document.getElementById('ppLoja');
-  if (sel && !pp.lojaEscolhida && consulta.length === 1) sel.dataset.querer = consulta[0];
-  if (pp.carregando) return;
-  if (!pp.base) ppCarregar(false); else { ppMontarLojas(); ppDesenhar(); }
+  ppSincronizarLojas();
+  ppDesenharLojas();
+  pp.pediu = true;
+  if (pp.carregando) { ppStatusCarregando(); return; }
+  const velho = pp.recebidoEm && Date.now() - pp.recebidoEm > 30 * 60 * 1000;
+  if (!pp.base || velho) ppCarregar(false); else ppDesenhar();
+}
+/** Chamado pelo "Consultar" do BI: já começa a buscar por baixo, para estar pronto ao abrir a aba. */
+function ppAutoCarregar() {
+  ppDataPadrao();
+  ppSincronizarLojas();
+  if (!pp.base && !pp.carregando) ppCarregar(false);
+  else if (pp.base && ppEstaAberta()) { ppDesenharLojas(); ppDesenhar(); }
+}
+const ppEstaAberta = () => { const c = document.getElementById('conteudoAbaParados'); return !!(c && c.style.display !== 'none'); };
+function ppBadge(txt, titulo) {
+  const b = document.getElementById('ppBadge');
+  if (!b) return;
+  b.textContent = txt || ''; b.title = titulo || ''; b.style.display = txt ? '' : 'none';
+}
+let ppT0 = 0;
+function ppStatusCarregando() {
+  ppStatus(`⏳ Buscando o estoque de todas as lojas na SavWin… ${Math.round((Date.now() - ppT0) / 1000)} s
+    <small>Pode <b>continuar usando o BI</b> nas outras abas: a busca segue por baixo e avisamos quando terminar. A primeira vez leva alguns minutos; depois fica guardado por 30 min.</small>`);
+}
+function ppAviso(html, botao) {
+  document.getElementById('ppAvisoPronto')?.remove();
+  const a = document.createElement('div');
+  a.id = 'ppAvisoPronto';
+  a.className = 'tour-convite pp-aviso';
+  a.innerHTML = `<span>${html}</span>${botao ? `<button type="button" class="tour-convite-sim" onclick="this.parentElement.remove(); mudarAba('parados')">${botao}</button>` : ''}
+    <button type="button" class="tour-convite-nao" onclick="this.parentElement.remove()">Fechar</button>`;
+  document.body.appendChild(a);
+  setTimeout(() => a.remove(), 20000);
 }
 
 async function ppCarregar(atualizar) {
   if (pp.carregando) return;
   pp.carregando = true;
+  if (atualizar === true) pp.pediu = true;
   const bt = document.getElementById('ppBtnAtualizar');
   if (bt) { bt.disabled = true; bt.textContent = '⏳ Buscando…'; }
-  const t0 = Date.now();
-  const timer = setInterval(() => ppStatus(`⏳ Buscando o estoque de todas as lojas na SavWin… ${Math.round((Date.now() - t0) / 1000)} s <small>(a primeira vez pode levar alguns minutos; depois fica guardado por 30 min)</small>`), 1000);
-  ppStatus('⏳ Buscando o estoque na SavWin…');
+  ppT0 = Date.now();
+  ppBadge('⏳', 'Buscando o estoque na SavWin…');
+  const timer = setInterval(ppStatusCarregando, 1000);
+  ppStatusCarregando();
   try {
     let forcar = atualizar === true, corpo;
     const limite = Date.now() + 20 * 60 * 1000;
@@ -80,12 +154,18 @@ async function ppCarregar(atualizar) {
       ultVenda: l[c.ultVenda] || '', ultCompra: l[c.ultCompra] || ''
     }));
     pp.quando = corpo.quando || '';
+    pp.recebidoEm = Date.now();
     ppStatus('');
-    ppMontarLojas();
+    ppSincronizarLojas();
+    ppDesenharLojas();
     ppMontarTipos();
     ppDesenhar();
+    ppBadge('');
+    if (pp.pediu && !ppEstaAberta()) ppAviso(`🧊 <b>Produtos parados</b> prontos: ${ppN(ppParados().length)} produtos parados.`, 'Ver');
   } catch (e) {
     ppStatus(`⚠️ ${escHTML(e.message)}`);
+    ppBadge('⚠️', e.message);
+    if (pp.pediu && !ppEstaAberta()) ppAviso(`⚠️ Produtos parados: ${escHTML(e.message)}`, 'Abrir');
   } finally {
     clearInterval(timer);
     pp.carregando = false;
@@ -97,16 +177,6 @@ function ppNomeLoja(id) {
   const l = (typeof lojasDisponiveis !== 'undefined' ? lojasDisponiveis : []).find(x => String(x.id) === String(id));
   const nome = l ? String(l.nome || '').replace(/^0*\d+\s*[-–]?\s*/, '').trim() : '';
   return nome ? `${id} · ${nome}` : `Loja ${id}`;
-}
-function ppMontarLojas() {
-  const sel = document.getElementById('ppLoja');
-  if (!sel || !pp.base) return;
-  const atual = sel.dataset.querer || sel.value;
-  delete sel.dataset.querer;
-  const lojas = [...new Set(pp.base.map(r => r.loja))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
-  sel.innerHTML = `<option value="">Todas as minhas lojas (${lojas.length})</option>` + lojas.map(l => `<option value="${escHTML(l)}">${escHTML(ppNomeLoja(l))}</option>`).join('');
-  sel.value = lojas.includes(atual) ? atual : '';
-  if (!sel.dataset.ligado) { sel.dataset.ligado = '1'; sel.addEventListener('change', () => { pp.lojaEscolhida = true; }); }
 }
 
 function ppMontarTipos() {
@@ -123,10 +193,10 @@ function ppParados() {
   const desde = (document.getElementById('ppDesde') || {}).value || '';
   const soComprados = !!(document.getElementById('ppSoComprados') || {}).checked;
   const tipo = (document.getElementById('ppTipo') || {}).value || '';
-  const loja = (document.getElementById('ppLoja') || {}).value || '';
+  const lojas = pp.lojasSel;
   return (pp.base || []).filter(r =>
     r.estoque > 0 &&
-    (!loja || r.loja === loja) &&
+    (!lojas || lojas.has(r.loja)) &&
     (!tipo || (r.tipo || '(sem tipo)') === tipo) &&
     (!r.ultVenda || r.ultVenda < desde) &&
     (!soComprados || !r.ultCompra || r.ultCompra < desde));
@@ -137,8 +207,7 @@ function ppDesenhar() {
   const desde = (document.getElementById('ppDesde') || {}).value || '';
   const lista = ppParados();
   const tipo = (document.getElementById('ppTipo') || {}).value || '';
-  const loja = (document.getElementById('ppLoja') || {}).value || '';
-  const universo = pp.base.filter(r => r.estoque > 0 && (!loja || r.loja === loja) && (!tipo || (r.tipo || '(sem tipo)') === tipo));
+  const universo = pp.base.filter(r => r.estoque > 0 && (!pp.lojasSel || pp.lojasSel.has(r.loja)) && (!tipo || (r.tipo || '(sem tipo)') === tipo));
   const custoTotalEstoque = universo.reduce((t, r) => t + r.custo, 0);
   const pecas = lista.reduce((t, r) => t + r.estoque, 0);
   const custo = lista.reduce((t, r) => t + r.custo, 0);
