@@ -987,3 +987,4 @@ th.filtrada { color: #5ee7ff !important; }
 .lr-falta { color: #ff5c8a; font-weight: 600; }
 .lr-todos { display: flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
 .lr-todos input { width: auto; margin: 0; }
+.lr-todos select { width: auto; padding: 4px 6px; font-size: 12px; }
