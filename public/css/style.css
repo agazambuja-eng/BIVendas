@@ -988,3 +988,10 @@ th.filtrada { color: #5ee7ff !important; }
 .lr-todos { display: flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
 .lr-todos input { width: auto; margin: 0; }
 .lr-todos select { width: auto; padding: 4px 6px; font-size: 12px; }
+.lr-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.lr-cards button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 12px 14px; border-radius: 10px;
+  background: rgba(255,255,255,.04) !important; border: 1px solid rgba(120,140,255,.28) !important; color: #e8ecff !important; box-shadow: none !important; cursor: pointer; }
+.lr-cards button b { font-size: 14px; }
+.lr-cards button small { font-size: 11.5px; color: #8a93c9; font-weight: normal; }
+.lr-cards button.ativo { border-color: #5ee7ff !important; background: rgba(94,231,255,.10) !important; box-shadow: 0 0 14px rgba(94,231,255,.18) !important; }
+@media (max-width: 640px) { .lr-cards { grid-template-columns: 1fr; } }
