@@ -9,7 +9,8 @@
  *
  * Card 2 · AGRUPADO POR PAR: cada OS vira "pares" = lente + tratamento + coloração da
  * mesma grife, com o valor somado (sem armação). O nome mostra o que foi somado:
- *   ZEISS ACABADA CLEARVIEW … {trat: DURAVISION CHROME UV · cor: CINZA}
+ *   ZEISS ACABADA CLEARVIEW … {trat · cor}  (só marca o que foi somado, para a mesma
+ *   lente totalizar junto em várias OS; o nome de cada tratamento fica no Relatório)
  *
  * Lente = item que não é armação e cuja LINHA fala em lente, ou cuja grife/descrição
  * é de fabricante de lente. A caixa "outros itens" mostra também o resto (serviços,
@@ -44,7 +45,7 @@ function lrEhLente(item, c) {
   return LR_MARCAS_LENTE.test(texto + ' ');
 }
 
-const LR_RE_COR = /COLORA|TINGIM|TINTURA|TINGID/;
+const LR_RE_COR = /COLORA|COLORI|TINGI|TINTUR/;   // coloração, tingimento, "LENTE COLORIDA …"
 const LR_RE_TRAT = /TRATAMENT|ANTI.?REFLEX|ANTIRRISCO|HIDROFOB|FILTRO|ENDURECIM/;
 /**
  * Papel do item no par: 'lente', 'trat' (tratamento) ou 'cor' (coloração).
@@ -54,18 +55,11 @@ const LR_RE_TRAT = /TRATAMENT|ANTI.?REFLEX|ANTIRRISCO|HIDROFOB|FILTRO|ENDURECIM/
 function lrPapel(item, c) {
   if (c.fabricanteLente && lrValor(item[c.fabricanteLente])) return 'lente';
   const L = lrTxt(c.linha ? item[c.linha] : ''), D = lrTxt(c.descricao ? item[c.descricao] : item.DESCRICAO);
-  if (LR_RE_COR.test(L) || /^COLORA|^TINGIM/.test(D)) return 'cor';
+  // coloração antes de tratamento: "LENTE COLORIDA HOYA 1.60 VERDE" vem na linha de tratamentos
+  if (LR_RE_COR.test(L) || (c.fabricanteLente ? LR_RE_COR.test(D) : /^COLOR|^TINGI|^LENTE COLORIDA/.test(D))) return 'cor';
   if (LR_RE_TRAT.test(L) || /^TRATAMENT/.test(D)) return 'trat';
   if (!c.fabricanteLente) return 'lente';
   return /LENTE/.test(L) ? 'lente' : (LR_RE_COR.test(D) ? 'cor' : LR_RE_TRAT.test(D) ? 'trat' : 'lente');
-}
-/** Nome curto do tratamento/coloração dentro das chaves (tira "TRATAMENTO"/"COLORAÇÃO" e a grife). */
-function lrNomeExtra(item, c) {
-  let d = String((c.descricao ? item[c.descricao] : item.DESCRICAO) || '').trim();
-  d = d.replace(/^(TRATAMENTOS?|COLORA[ÇC][AÃ]O|COLORACAO|TINGIMENTO)\s*[:\-]?\s*/i, '');
-  const g = lrValor(c.grife ? item[c.grife] : '');
-  if (g && d.toUpperCase().startsWith(g.toUpperCase() + ' ')) d = d.slice(g.length + 1);
-  return d || '?';
 }
 
 /** Chamado por produtos.js a cada consulta. */
@@ -210,9 +204,10 @@ function lrDesenharAgrupado() {
   const grupos = new Map();
   pares.forEach(p => {
     const base = p.lente || p.extras[0];
-    const trat = p.extras.filter(x => lrPapel(x, c) === 'trat').map(x => lrNomeExtra(x, c));
-    const cor = p.extras.filter(x => lrPapel(x, c) === 'cor').map(x => lrNomeExtra(x, c));
-    const chaves = [trat.length ? 'trat: ' + trat.join(' + ') : '', cor.length ? 'cor: ' + cor.join(' + ') : ''].filter(Boolean).join(' · ');
+    // só a marca do que foi somado (não o nome), para a mesma lente totalizar junto
+    const temTrat = p.extras.some(x => lrPapel(x, c) === 'trat');
+    const temCor = p.extras.some(x => lrPapel(x, c) === 'cor');
+    const chaves = [temTrat ? 'trat' : '', temCor ? 'cor' : ''].filter(Boolean).join(' · ');
     const nomeLente = p.lente ? val(p.lente, c.descricao) : '(sem lente na OS)';
     const nome = nomeLente + (chaves ? ` {${chaves}}` : '');
     const loja = lrLoja(base), fab = p.lente ? val(p.lente, c.fornecedor) : '—', grife = val(base, c.grife);
@@ -257,7 +252,7 @@ function lrDesenharAgrupado() {
   if (info) info.innerHTML = `👓 <b>Agrupado por par</b>: em cada OS, a lente + o tratamento + a coloração da mesma grife viram <b>1 par</b>, com o valor somado (sem armação).
     <br>${porOS.size.toLocaleString('pt-BR')} OS · <b>${totPares.toLocaleString('pt-BR')} pares</b> · ${formatarMoedaBR(totValor)} · preço médio do par ${totPares ? formatarMoedaBR(totValor / totPares) : '—'}
     · ${nTrat.toLocaleString('pt-BR')} tratamento(s) e ${nCor.toLocaleString('pt-BR')} coloração(ões) somados${soltos ? ` · <span class="lr-falta">${soltos} sem lente na OS</span>` : ''}
-    <br><small>O nome mostra entre chaves o que foi somado à lente: <b>{trat: … · cor: …}</b>. Se a OS tem lentes de grifes diferentes, o tratamento vai para a lente da mesma grife.</small>`;
+    <br><small>Entre chaves, o que foi somado à lente: <b>{trat}</b> tratamento, <b>{cor}</b> coloração. O nome de cada tratamento/coloração fica no card Relatório. Se a OS tem lentes de grifes diferentes, o tratamento vai para a lente da mesma grife.</small>`;
   lrGrade.op.primeiras = ['LOJA', 'FABRICANTE', 'GRIFE', 'PAR (LENTE {TRAT · COR})'];
   lrGrade.op.nomeArquivo = 'lentes_agrupado_por_par';
   lrGrade.definir(linhas);
