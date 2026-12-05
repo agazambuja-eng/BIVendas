@@ -19,7 +19,7 @@
 const LR_MARCAS_LENTE = /ZEISS|ESSILOR|VARILUX|CRIZAL|EYEZEN|TRANSITIONS|HOYA|SENSITY|KODAK|RODENSTOCK|SHAMIR|SOLA\b|OPTOTAL|TECNOLENS|POLICARBONATO|MULTIFOCAL|VISAO SIMPLES|BIFOCAL|ANTIRREFLEXO|BLUE ?CUT|AR\s/;
 const LR_PECAS_POR_PAR = 2;
 
-const lr = { visao: 'resumo', card: 'relatorio', todos: false, dados: [], campos: {}, camposExtra: {}, custoPorPeca: false };
+const lr = { visao: 'resumo', card: 'graficos', gBase: 'valor', gChart: null, todos: false, dados: [], campos: {}, camposExtra: {}, custoPorPeca: false };
 const lrGrade = new GradeExcel('lrGrade', { nomeArquivo: 'lentes', porPagina: 300, primeiras: ['LOJA', 'FABRICANTE', 'FAMILIA', 'GRIFE', 'LENTE'] });
 
 const lrTxt = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
@@ -93,9 +93,16 @@ function lrLoja(item) {
 function lrDesenhar() {
   document.querySelectorAll('#lrCards button').forEach(b => b.classList.toggle('ativo', b.dataset.c === lr.card));
   const vis = document.getElementById('lrVisao');
-  if (vis) vis.style.visibility = lr.card === 'agrupado' ? 'hidden' : '';
+  if (vis) vis.style.visibility = lr.card === 'relatorio' ? '' : 'hidden';
   const chkTodos = document.querySelector('.lr-todos input[type=checkbox]');
-  if (chkTodos) chkTodos.closest('label').style.display = lr.card === 'agrupado' ? 'none' : '';
+  if (chkTodos) chkTodos.closest('label').style.display = lr.card === 'relatorio' ? '' : 'none';
+  const ehGraf = lr.card === 'graficos';
+  const caixaGraf = document.getElementById('lrGraficos'), topo = document.querySelector('#secaoLentesRel .lr-topo'), grade = document.getElementById('lrGrade');
+  if (caixaGraf) caixaGraf.style.display = ehGraf ? '' : 'none';
+  if (topo) topo.style.display = ehGraf ? 'none' : '';
+  if (grade) grade.style.display = ehGraf ? 'none' : '';
+  if (ehGraf) return typeof lrDesenharGraficos === 'function' ? lrDesenharGraficos() : undefined;
+  if (lr.gChart) { lr.gChart.destroy(); lr.gChart = null; }
   if (lr.card === 'agrupado') return lrDesenharAgrupado();
   const c = { ...lr.camposExtra };
   const itens = lr.dados.filter(i => lr.todos ? !(typeof linhaDeArmacao === 'function' && linhaDeArmacao(c.linha ? i[c.linha] : '')) : lrEhLente(i, c));
@@ -168,7 +175,8 @@ function lrEscolherVisao(v) { lr.visao = v; lrDesenhar(); }
 function lrEscolherCard(card) { lr.card = card; lrDesenhar(); }
 
 /** Card 2: lente + tratamento + coloração de cada OS = 1 par, valor somado. */
-function lrDesenharAgrupado() {
+/** Calcula os pares (lente + trat + cor por OS) e as linhas do Agrupado. Usado também pelo gráfico. */
+function lrCalcularAgrupado() {
   const c = { ...lr.camposExtra };
   const num = v => (typeof parseNumeroBR === 'function' ? parseNumeroBR(v) : GradeExcel.numeroBR(v)) || 0;
   const val = (i, k) => (k ? lrValor(i[k]) : '') || '—';
@@ -259,6 +267,11 @@ function lrDesenharAgrupado() {
     };
   }).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['VALOR LIQUIDO'] - a['VALOR LIQUIDO']);
 
+  return { linhas, porOS, nTrat, nCor, soltos };
+}
+
+function lrDesenharAgrupado() {
+  const { linhas, porOS, nTrat, nCor, soltos } = lrCalcularAgrupado();
   const totPares = linhas.reduce((t, l) => t + l['QTDE PARES'], 0);
   const totValor = linhas.reduce((t, l) => t + l['VALOR LIQUIDO'], 0);
   const sub = document.getElementById('subLentesRel');

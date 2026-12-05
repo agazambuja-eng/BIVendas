@@ -988,10 +988,30 @@ th.filtrada { color: #5ee7ff !important; }
 .lr-todos { display: flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
 .lr-todos input { width: auto; margin: 0; }
 .lr-todos select { width: auto; padding: 4px 6px; font-size: 12px; }
-.lr-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.lr-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
 .lr-cards button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 12px 14px; border-radius: 10px;
   background: rgba(255,255,255,.04) !important; border: 1px solid rgba(120,140,255,.28) !important; color: #e8ecff !important; box-shadow: none !important; cursor: pointer; }
 .lr-cards button b { font-size: 14px; }
 .lr-cards button small { font-size: 11.5px; color: #8a93c9; font-weight: normal; }
 .lr-cards button.ativo { border-color: #5ee7ff !important; background: rgba(94,231,255,.10) !important; box-shadow: 0 0 14px rgba(94,231,255,.18) !important; }
 @media (max-width: 640px) { .lr-cards { grid-template-columns: 1fr; } }
+/* Lentes · gráficos */
+.lr-graficos { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.lr-graficos .cl-card { cursor: default; }
+.lr-graficos .cl-card:hover { transform: none; }
+.lr-graficos .cl-grafico { flex: 0 0 38%; height: 260px; }
+.lr-graficos .cl-lista { max-height: 260px; }
+.lr-graficos .lg-lista li { display: grid; grid-template-columns: 10px minmax(0, 1fr) 110px 64px 58px; gap: 8px; align-items: center; padding: 4px 8px; font-size: 12.5px; }
+.lr-graficos .lg-lista li em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; color: #c9cff5; white-space: nowrap; }
+.lr-graficos .lg-lista li b { text-align: right; }
+.lr-graficos .lg-lista li.lg-cab { position: sticky; top: 0; background: #141a45; z-index: 1; font-size: 10.5px; text-transform: uppercase; letter-spacing: .3px; color: #8a93c9; }
+.lr-graficos .lg-lista li.lg-cab b, .lr-graficos .lg-lista li.lg-cab em { color: #8a93c9; font-weight: 600; text-shadow: none; }
+.lr-graficos .lg-lista li.lg-total { border-top: 1px solid rgba(120,140,255,.3); margin-top: 4px; padding-top: 7px; font-weight: 700; color: #e8ecff; }
+.lr-graficos .lg-lista li.lg-total em { color: #e8ecff; }
+.lr-graficos .lg-alternar { display: inline-flex; }
+@media (max-width: 760px) {
+  .lr-graficos .cl-corpo { flex-direction: column; align-items: stretch; }
+  .lr-graficos .cl-grafico { flex: 0 0 auto; width: 100%; height: 220px; }
+  .lr-graficos .cl-card-topo { flex-wrap: wrap; }
+  .lr-graficos .lg-lista li { grid-template-columns: 8px minmax(0, 1fr) 84px 34px 46px; gap: 4px; font-size: 11.5px; padding: 4px 4px; }
+}
