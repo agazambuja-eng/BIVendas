@@ -14,7 +14,7 @@
 const LR_MARCAS_LENTE = /ZEISS|ESSILOR|VARILUX|CRIZAL|EYEZEN|TRANSITIONS|HOYA|SENSITY|KODAK|RODENSTOCK|SHAMIR|SOLA\b|OPTOTAL|TECNOLENS|POLICARBONATO|MULTIFOCAL|VISAO SIMPLES|BIFOCAL|ANTIRREFLEXO|BLUE ?CUT|AR\s/;
 const LR_PECAS_POR_PAR = 2;
 
-const lr = { visao: 'resumo', todos: false, dados: [], campos: {}, camposExtra: {} };
+const lr = { visao: 'resumo', todos: false, dados: [], campos: {}, camposExtra: {}, custoPorPeca: false };
 const lrGrade = new GradeExcel('lrGrade', { nomeArquivo: 'lentes', porPagina: 300, primeiras: ['LOJA', 'FABRICANTE', 'FAMILIA', 'GRIFE', 'LENTE'] });
 
 const lrTxt = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
@@ -53,7 +53,9 @@ function renderizarLentesRelatorio(dados, campos) {
     grife: campos.grife || lrAcharCampo(chaves, [/^GRIFE$/i, /^MARCA$/i]),
     linha: campos.linha || lrAcharCampo(chaves, [/^LINHA$/i]),
     descricao: campos.descricao || lrAcharCampo(chaves, [/^DESCRICAO$/i, /^PRODUTO$/i]),
-    codigo: campos.codigo || lrAcharCampo(chaves, [/^CODIGO$/i])
+    codigo: campos.codigo || lrAcharCampo(chaves, [/^CODIGO$/i]),
+    // custo da lente na API de vendas (no print da Auditoria: coluna CUSTO, zerada nas armações)
+    custo: lrAcharCampo(chaves, [/^CUSTO$/i, /^CUSTOPRODUTO$/i, /^VALORCUSTO/i, /^CUSTO(?!.*MEDIO)/i])
   };
   lr.camposExtra.fabricanteLente = lrAcharCampo(chaves, [/^FABRICANTELENTES?$/i, /FABRICANTE.?LENTE/i]);
   // a família não pode ser a mesma coluna da linha/grife (senão repete)
@@ -75,26 +77,39 @@ function lrDesenhar() {
   // subtítulo e campos usados
   const pares = itens.reduce((t, i) => t + num(i.QUANTIDADE) / LR_PECAS_POR_PAR, 0);
   const liq = itens.reduce((t, i) => t + num(i.LIQUIDOPRODUTO), 0);
+  // custo e markup: só itens com custo preenchido entram na conta
+  const custoDe = i => { if (!c.custo) return 0; const v = num(i[c.custo]); return lr.custoPorPeca ? v * num(i.QUANTIDADE) : v; };
+  const comCusto = itens.filter(i => custoDe(i) > 0);
+  const custoTot = comCusto.reduce((t, i) => t + custoDe(i), 0);
+  const liqComCusto = comCusto.reduce((t, i) => t + num(i.LIQUIDOPRODUTO), 0);
+  const fmt2 = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const sub = document.getElementById('subLentesRel');
   if (sub) sub.textContent = itens.length ? `${pares.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} pares · ${formatarMoedaBR(liq)} · ${itens.length.toLocaleString('pt-BR')} itens` : 'sem lentes na consulta';
   const info = document.getElementById('lrCampos');
   if (info) {
     const mostra = (rot, k) => `${rot}: ${k ? `<b>${escHTML(k)}</b>` : '<span class="lr-falta">não veio na API</span>'}`;
     info.innerHTML = `Campos da API → ${mostra('fabricante', c.fornecedor)} · ${mostra('família', c.familia)} · ${mostra('grife', c.grife)} · ${mostra('linha', c.linha)} · ${mostra('lente (descrição)', c.descricao)}
+      <br>${c.custo ? `💲 Custo: <b>${escHTML(c.custo)}</b> · preenchido em <b>${comCusto.length.toLocaleString('pt-BR')}</b> de ${itens.length.toLocaleString('pt-BR')} itens de lente (${itens.length ? fmt2(comCusto.length / itens.length * 100) : '0,00'}%)${custoTot ? ` · custo ${formatarMoedaBR(custoTot)} · <b>markup ${fmt2(liqComCusto / custoTot)}</b> (líquido ÷ custo) · margem ${fmt2((1 - custoTot / liqComCusto) * 100)}%` : ''}` : '💲 Custo: <span class="lr-falta">não veio na API</span>'}
       <br><small>Quantidade em <b>pares</b> (a API conta peças: 2 lentes = 1 par). Na visão <b>Itens da API</b> aparecem todas as colunas que a API manda, para conferirmos o que dá para usar.</small>`;
   }
 
   if (lr.visao === 'itens') {
     lrGrade.op.primeiras = ['LOJANOME', 'LOJA', 'OS', 'DATA', c.fornecedor, c.familia, c.grife, c.linha, c.codigo, c.descricao].filter(Boolean);
     lrGrade.op.nomeArquivo = 'lentes_itens_api';
-    lrGrade.definir(itens.map(i => ({ ...i })));
+    lrGrade.definir(itens.map(i => {
+      const o = { ...i }, cu = custoDe(i), lq = num(i.LIQUIDOPRODUTO);
+      if (c.custo) { o['CUSTO CONSIDERADO'] = Math.round(cu * 100) / 100; o['MARKUP CALC MEDIO'] = cu > 0 ? Math.round(lq / cu * 100) / 100 : ''; }
+      return o;
+    }));
   } else {
     const grupos = new Map();
     itens.forEach(i => {
       const loja = lrLoja(i), forn = val(i, c.fornecedor), fam = val(i, c.familia), grife = val(i, c.grife), lente = val(i, c.descricao);
       const k = [loja, forn, fam, grife, lente].join('|');
-      const g = grupos.get(k) || { LOJA: loja, FABRICANTE: forn, FAMILIA: fam, GRIFE: grife, LENTE: lente, LINHA: val(i, c.linha), _pecas: 0, _liq: 0, _bruto: 0, _desc: 0, _os: new Set() };
+      const g = grupos.get(k) || { LOJA: loja, FABRICANTE: forn, FAMILIA: fam, GRIFE: grife, LENTE: lente, LINHA: val(i, c.linha), _pecas: 0, _liq: 0, _bruto: 0, _desc: 0, _custo: 0, _liqC: 0, _semCusto: 0, _os: new Set() };
       g._pecas += num(i.QUANTIDADE); g._liq += num(i.LIQUIDOPRODUTO); g._bruto += num(i.VALORBRUTOPRODUTO); g._desc += num(i.DESCPRODUTO);
+      const cu = custoDe(i);
+      if (cu > 0) { g._custo += cu; g._liqC += num(i.LIQUIDOPRODUTO); } else g._semCusto++;
       if (i.OS) g._os.add(String(i.OS));
       grupos.set(k, g);
     });
@@ -106,6 +121,12 @@ function lrDesenhar() {
       'DESCONTO': Math.round(g._desc * 100) / 100,
       'VALOR LIQUIDO': Math.round(g._liq * 100) / 100,
       'PRECO MEDIO PAR': g._pecas ? Math.round(g._liq / (g._pecas / LR_PECAS_POR_PAR) * 100) / 100 : 0,
+      ...(c.custo ? {
+        'CUSTO': Math.round(g._custo * 100) / 100,
+        'MARKUP MEDIO': g._custo > 0 ? Math.round(g._liqC / g._custo * 100) / 100 : '',
+        'MARGEM %': g._liqC > 0 && g._custo > 0 ? Math.round((1 - g._custo / g._liqC) * 1000) / 10 : '',
+        'QTDE ITENS SEM CUSTO': g._semCusto
+      } : {}),
       'QTDE OS': g._os.size
     })).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['VALOR LIQUIDO'] - a['VALOR LIQUIDO']);
     lrGrade.op.primeiras = ['LOJA', 'FABRICANTE', 'FAMILIA', 'GRIFE', 'LENTE'];
