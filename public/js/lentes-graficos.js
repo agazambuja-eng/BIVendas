@@ -11,12 +11,13 @@ function lrDesenharGraficos() {
   const caixa = document.getElementById('lrGraficos');
   if (!caixa) return;
   if (lr.gChart) { lr.gChart.destroy(); lr.gChart = null; }
-  const { linhas, porOS } = lrCalcularAgrupado();
+  const { linhas, porOS, semFab } = lrCalcularAgrupado();
 
   // soma por fabricante (total do grupo: todas as lojas da consulta)
   const porFab = new Map();
   linhas.forEach(l => {
-    const nome = l['QTDE PARES'] ? (l.FABRICANTE && l.FABRICANTE !== '—' ? l.FABRICANTE : '(sem fabricante)') : LG_SEM_LENTE;
+    if (l['QTDE PARES'] && (!l.FABRICANTE || l.FABRICANTE === '—')) return;   // sem fabricante: fora do gráfico
+    const nome = l['QTDE PARES'] ? l.FABRICANTE : LG_SEM_LENTE;
     const f = porFab.get(nome) || { nome, valor: 0, pares: 0 };
     f.valor += l['VALOR LIQUIDO'] || 0; f.pares += l['QTDE PARES'] || 0;
     porFab.set(nome, f);
@@ -56,6 +57,7 @@ function lrDesenharGraficos() {
           <li class="lg-total"><i></i><span>Total do grupo</span><em>${formatarMoedaBR(totValor)}</em><em>${totPares.toLocaleString('pt-BR')}</em><b>100,0%</b></li>
         </ul></div>
       </div>
+      ${semFab && semFab.size ? `<p class="lg-obs">${lrAvisoSemFab(semFab).replace(/^<br>/, '')}</p>` : ''}
     </div>`;
 
   setTimeout(() => {

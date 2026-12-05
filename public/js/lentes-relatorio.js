@@ -175,6 +175,14 @@ function lrEscolherVisao(v) { lr.visao = v; lrDesenhar(); }
 function lrEscolherCard(card) { lr.card = card; lrDesenhar(); }
 
 /** Card 2: lente + tratamento + coloração de cada OS = 1 par, valor somado. */
+/** Aviso dos itens sem fabricante que ficaram fora do agrupado/gráfico. */
+function lrAvisoSemFab(semFab) {
+  if (!semFab || !semFab.size) return '';
+  const total = [...semFab.values()].reduce((a, b) => a + b, 0);
+  const nomes = [...semFab.entries()].sort((a, b) => b[1] - a[1]).map(([d, n]) => `${d} (${n})`);
+  return `<br><span class="lr-obs" title="${escHTML(nomes.join('\n'))}">⚠️ <b>${total} item(ns) sem fabricante não entram</b> (não são lente: ${escHTML(nomes.slice(0, 3).join(', '))}${nomes.length > 3 ? '…' : ''}). Aparecem no card Relatório.</span>`;
+}
+
 /** Calcula os pares (lente + trat + cor por OS) e as linhas do Agrupado. Usado também pelo gráfico. */
 function lrCalcularAgrupado() {
   const c = { ...lr.camposExtra };
@@ -195,8 +203,16 @@ function lrCalcularAgrupado() {
   });
   const pares = [];
   let nTrat = 0, nCor = 0, soltos = 0;
+  const semFab = new Map();   // descrição -> qtde de itens "lente" sem fabricante (ficam fora)
   porOS.forEach(lista => {
-    const lentes = lista.filter(i => lrPapel(i, c) === 'lente').map(i => ({ lente: i, extras: [] }));
+    // sem FABRICANTELENTES não é lente de verdade (ex.: LENCO ZEISS LENS WIPES): fica fora do agrupado
+    const lentes = lista.filter(i => {
+      if (lrPapel(i, c) !== 'lente') return false;
+      if (c.fabricanteLente && !lrValor(i[c.fabricanteLente])) {
+        const d = val(i, c.descricao); semFab.set(d, (semFab.get(d) || 0) + 1); return false;
+      }
+      return true;
+    }).map(i => ({ lente: i, extras: [] }));
     lista.filter(i => lrPapel(i, c) !== 'lente').forEach(x => {
       const papel = lrPapel(x, c);
       if (papel === 'trat') nTrat++; else nCor++;
@@ -267,11 +283,11 @@ function lrCalcularAgrupado() {
     };
   }).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['VALOR LIQUIDO'] - a['VALOR LIQUIDO']);
 
-  return { linhas, porOS, nTrat, nCor, soltos };
+  return { linhas, porOS, nTrat, nCor, soltos, semFab };
 }
 
 function lrDesenharAgrupado() {
-  const { linhas, porOS, nTrat, nCor, soltos } = lrCalcularAgrupado();
+  const { linhas, porOS, nTrat, nCor, soltos, semFab } = lrCalcularAgrupado();
   const totPares = linhas.reduce((t, l) => t + l['QTDE PARES'], 0);
   const totValor = linhas.reduce((t, l) => t + l['VALOR LIQUIDO'], 0);
   const sub = document.getElementById('subLentesRel');
@@ -279,7 +295,7 @@ function lrDesenharAgrupado() {
   const info = document.getElementById('lrCampos');
   if (info) info.innerHTML = `👓 <b>Agrupado por par</b>: em cada OS, a lente + o tratamento + a coloração da mesma grife viram <b>1 par</b>: o valor do tratamento e da coloração <b>soma no valor da lente</b> (sem armação).
     <br>${porOS.size.toLocaleString('pt-BR')} OS · <b>${totPares.toLocaleString('pt-BR')} pares</b> · ${formatarMoedaBR(totValor)} · preço médio do par ${totPares ? formatarMoedaBR(totValor / totPares) : '—'}
-    · ${nTrat.toLocaleString('pt-BR')} tratamento(s) e ${nCor.toLocaleString('pt-BR')} coloração(ões) somados${soltos ? ` · <span class="lr-falta">${soltos} sem lente na OS</span>` : ''}
+    · ${nTrat.toLocaleString('pt-BR')} tratamento(s) e ${nCor.toLocaleString('pt-BR')} coloração(ões) somados${soltos ? ` · <span class="lr-falta">${soltos} sem lente na OS</span>` : ''}${lrAvisoSemFab(semFab)}
     <br><small><b>Uma linha por lente</b> (código): somam juntos os pares só com a lente, com tratamento, com coloração e com os dois. Entre parênteses, o que apareceu em algum par: <b>(trat, cor)</b>; as colunas <b>só lente · só trat · só cor · trat e cor</b> mostram quantos e somam o total de pares. O nome de cada tratamento/coloração fica no card Relatório. Se a OS tem lentes de grifes diferentes, o tratamento vai para a lente da mesma grife.</small>`;
   lrGrade.op.primeiras = ['LOJA', 'FABRICANTE', 'GRIFE', 'CODIGO', 'LENTE (TRAT, COR)'];
   lrGrade.op.nomeArquivo = 'lentes_agrupado_por_par';
