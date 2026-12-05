@@ -19,7 +19,7 @@
 const LR_MARCAS_LENTE = /ZEISS|ESSILOR|VARILUX|CRIZAL|EYEZEN|TRANSITIONS|HOYA|SENSITY|KODAK|RODENSTOCK|SHAMIR|SOLA\b|OPTOTAL|TECNOLENS|POLICARBONATO|MULTIFOCAL|VISAO SIMPLES|BIFOCAL|ANTIRREFLEXO|BLUE ?CUT|AR\s/;
 const LR_PECAS_POR_PAR = 2;
 
-const lr = { visao: 'resumo', card: 'graficos', gBase: 'valor', gChart: null, todos: false, dados: [], campos: {}, camposExtra: {}, custoPorPeca: false };
+const lr = { visao: 'resumo', card: 'graficos', gBase: 'valor', gCharts: [], todos: false, dados: [], campos: {}, camposExtra: {}, custoPorPeca: false };
 const lrGrade = new GradeExcel('lrGrade', { nomeArquivo: 'lentes', porPagina: 300, primeiras: ['LOJA', 'FABRICANTE', 'FAMILIA', 'GRIFE', 'LENTE'] });
 
 const lrTxt = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
@@ -102,7 +102,7 @@ function lrDesenhar() {
   if (topo) topo.style.display = ehGraf ? 'none' : '';
   if (grade) grade.style.display = ehGraf ? 'none' : '';
   if (ehGraf) return typeof lrDesenharGraficos === 'function' ? lrDesenharGraficos() : undefined;
-  if (lr.gChart) { lr.gChart.destroy(); lr.gChart = null; }
+  if (typeof lgDestruir === 'function') lgDestruir();
   if (lr.card === 'agrupado') return lrDesenharAgrupado();
   const c = { ...lr.camposExtra };
   const itens = lr.dados.filter(i => lr.todos ? !(typeof linhaDeArmacao === 'function' && linhaDeArmacao(c.linha ? i[c.linha] : '')) : lrEhLente(i, c));
