@@ -428,6 +428,10 @@
       </div>
       <div class="secao-prod-corpo">
         <div class="lr-caixa" style="background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd;">
+          <div class="lr-cards" id="lrCards">
+            <button type="button" data-c="relatorio" class="ativo" onclick="lrEscolherCard('relatorio')"><b>📋 Relatório</b><small>item a item, como vem da API</small></button>
+            <button type="button" data-c="agrupado" onclick="lrEscolherCard('agrupado')"><b>👓 Agrupado por par</b><small>lente + tratamento + coloração de cada OS, valor somado</small></button>
+          </div>
           <div class="lr-topo">
             <p id="lrCampos" class="lr-campos"></p>
             <label class="lr-todos" title="Como a API manda o custo: valor total do item (como o líquido) ou custo de cada peça (multiplica pela quantidade). Confira com uma OS no SavWin."><span>Custo da API é</span>

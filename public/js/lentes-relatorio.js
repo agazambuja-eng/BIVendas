@@ -7,6 +7,10 @@
  *    peças, valor, desconto, preço médio do par e nº de OS.
  *  - Itens da API: cada item de lente com TODAS as colunas que a API devolve.
  *
+ * Card 2 · AGRUPADO POR PAR: cada OS vira "pares" = lente + tratamento + coloração da
+ * mesma grife, com o valor somado (sem armação). O nome mostra o que foi somado:
+ *   ZEISS ACABADA CLEARVIEW … {trat: DURAVISION CHROME UV · cor: CINZA}
+ *
  * Lente = item que não é armação e cuja LINHA fala em lente, ou cuja grife/descrição
  * é de fabricante de lente. A caixa "outros itens" mostra também o resto (serviços,
  * acessórios…) para conferir se alguma lente ficou de fora.
@@ -14,7 +18,7 @@
 const LR_MARCAS_LENTE = /ZEISS|ESSILOR|VARILUX|CRIZAL|EYEZEN|TRANSITIONS|HOYA|SENSITY|KODAK|RODENSTOCK|SHAMIR|SOLA\b|OPTOTAL|TECNOLENS|POLICARBONATO|MULTIFOCAL|VISAO SIMPLES|BIFOCAL|ANTIRREFLEXO|BLUE ?CUT|AR\s/;
 const LR_PECAS_POR_PAR = 2;
 
-const lr = { visao: 'resumo', todos: false, dados: [], campos: {}, camposExtra: {}, custoPorPeca: false };
+const lr = { visao: 'resumo', card: 'relatorio', todos: false, dados: [], campos: {}, camposExtra: {}, custoPorPeca: false };
 const lrGrade = new GradeExcel('lrGrade', { nomeArquivo: 'lentes', porPagina: 300, primeiras: ['LOJA', 'FABRICANTE', 'FAMILIA', 'GRIFE', 'LENTE'] });
 
 const lrTxt = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
@@ -38,6 +42,30 @@ function lrEhLente(item, c) {
   if (/ARMAC|SOLAR|OCULOS|SERVICO|ACESSORIO|ESTOJO|CORDAO|FLANELA|LIQUIDO|SPRAY|LENTE DE CONTATO/.test(L)) return false;
   const texto = lrTxt(`${c.grife ? item[c.grife] : ''} ${c.fornecedor ? item[c.fornecedor] : ''} ${c.descricao ? item[c.descricao] : item.DESCRICAO || ''}`);
   return LR_MARCAS_LENTE.test(texto + ' ');
+}
+
+const LR_RE_COR = /COLORA|TINGIM|TINTURA|TINGID/;
+const LR_RE_TRAT = /TRATAMENT|ANTI.?REFLEX|ANTIRRISCO|HIDROFOB|FILTRO|ENDURECIM/;
+/**
+ * Papel do item no par: 'lente', 'trat' (tratamento) ou 'cor' (coloração).
+ * Lente tem FABRICANTELENTES preenchido; tratamento/coloração vêm sem fabricante,
+ * com LINHA "TRATAMENTOS"/"COLORAÇÃO" (ou a descrição começando assim).
+ */
+function lrPapel(item, c) {
+  if (c.fabricanteLente && lrValor(item[c.fabricanteLente])) return 'lente';
+  const L = lrTxt(c.linha ? item[c.linha] : ''), D = lrTxt(c.descricao ? item[c.descricao] : item.DESCRICAO);
+  if (LR_RE_COR.test(L) || /^COLORA|^TINGIM/.test(D)) return 'cor';
+  if (LR_RE_TRAT.test(L) || /^TRATAMENT/.test(D)) return 'trat';
+  if (!c.fabricanteLente) return 'lente';
+  return /LENTE/.test(L) ? 'lente' : (LR_RE_COR.test(D) ? 'cor' : LR_RE_TRAT.test(D) ? 'trat' : 'lente');
+}
+/** Nome curto do tratamento/coloração dentro das chaves (tira "TRATAMENTO"/"COLORAÇÃO" e a grife). */
+function lrNomeExtra(item, c) {
+  let d = String((c.descricao ? item[c.descricao] : item.DESCRICAO) || '').trim();
+  d = d.replace(/^(TRATAMENTOS?|COLORA[ÇC][AÃ]O|COLORACAO|TINGIMENTO)\s*[:\-]?\s*/i, '');
+  const g = lrValor(c.grife ? item[c.grife] : '');
+  if (g && d.toUpperCase().startsWith(g.toUpperCase() + ' ')) d = d.slice(g.length + 1);
+  return d || '?';
 }
 
 /** Chamado por produtos.js a cada consulta. */
@@ -69,6 +97,12 @@ function lrLoja(item) {
 }
 
 function lrDesenhar() {
+  document.querySelectorAll('#lrCards button').forEach(b => b.classList.toggle('ativo', b.dataset.c === lr.card));
+  const vis = document.getElementById('lrVisao');
+  if (vis) vis.style.visibility = lr.card === 'agrupado' ? 'hidden' : '';
+  const chkTodos = document.querySelector('.lr-todos input[type=checkbox]');
+  if (chkTodos) chkTodos.closest('label').style.display = lr.card === 'agrupado' ? 'none' : '';
+  if (lr.card === 'agrupado') return lrDesenharAgrupado();
   const c = { ...lr.camposExtra };
   const itens = lr.dados.filter(i => lr.todos ? !(typeof linhaDeArmacao === 'function' && linhaDeArmacao(c.linha ? i[c.linha] : '')) : lrEhLente(i, c));
   const num = v => (typeof parseNumeroBR === 'function' ? parseNumeroBR(v) : GradeExcel.numeroBR(v)) || 0;
@@ -137,4 +171,95 @@ function lrDesenhar() {
 }
 
 function lrEscolherVisao(v) { lr.visao = v; lrDesenhar(); }
+function lrEscolherCard(card) { lr.card = card; lrDesenhar(); }
+
+/** Card 2: lente + tratamento + coloração de cada OS = 1 par, valor somado. */
+function lrDesenharAgrupado() {
+  const c = { ...lr.camposExtra };
+  const num = v => (typeof parseNumeroBR === 'function' ? parseNumeroBR(v) : GradeExcel.numeroBR(v)) || 0;
+  const val = (i, k) => (k ? lrValor(i[k]) : '') || '—';
+  const custoDe = i => { if (!c.custo) return 0; const v = num(i[c.custo]); return lr.custoPorPeca ? v * num(i.QUANTIDADE) : v; };
+  const fmt2 = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const ehArm = i => typeof linhaDeArmacao === 'function' && linhaDeArmacao(c.linha ? i[c.linha] : '');
+  // lentes do relatório + tratamentos/colorações que não tenham passado no filtro de lente
+  const itens = lr.dados.filter(i => !ehArm(i) && (lrEhLente(i, c) || lrPapel(i, c) !== 'lente'));
+
+  // 1) monta os pares de cada OS
+  const porOS = new Map();
+  itens.forEach(i => {
+    const k = lrLoja(i) + '|' + String(i.OS ?? i.CODIGODAVENDA ?? '');
+    if (!porOS.has(k)) porOS.set(k, []);
+    porOS.get(k).push(i);
+  });
+  const pares = [];
+  let nTrat = 0, nCor = 0, soltos = 0;
+  porOS.forEach(lista => {
+    const lentes = lista.filter(i => lrPapel(i, c) === 'lente').map(i => ({ lente: i, extras: [] }));
+    lista.filter(i => lrPapel(i, c) !== 'lente').forEach(x => {
+      const papel = lrPapel(x, c);
+      if (papel === 'trat') nTrat++; else nCor++;
+      const g = lrTxt(c.grife ? x[c.grife] : '');
+      const alvo = lentes.find(p => lrTxt(c.grife ? p.lente[c.grife] : '') === g) || (lentes.length === 1 ? lentes[0] : lentes[0]);
+      if (alvo) alvo.extras.push(x);
+      else { soltos++; pares.push({ lente: null, extras: [x] }); }
+    });
+    pares.push(...lentes);
+  });
+
+  // 2) junta pares iguais (loja × fabricante × grife × lente {trat · cor})
+  const grupos = new Map();
+  pares.forEach(p => {
+    const base = p.lente || p.extras[0];
+    const trat = p.extras.filter(x => lrPapel(x, c) === 'trat').map(x => lrNomeExtra(x, c));
+    const cor = p.extras.filter(x => lrPapel(x, c) === 'cor').map(x => lrNomeExtra(x, c));
+    const chaves = [trat.length ? 'trat: ' + trat.join(' + ') : '', cor.length ? 'cor: ' + cor.join(' + ') : ''].filter(Boolean).join(' · ');
+    const nomeLente = p.lente ? val(p.lente, c.descricao) : '(sem lente na OS)';
+    const nome = nomeLente + (chaves ? ` {${chaves}}` : '');
+    const loja = lrLoja(base), fab = p.lente ? val(p.lente, c.fornecedor) : '—', grife = val(base, c.grife);
+    const k = [loja, fab, grife, nome].join('|');
+    const g = grupos.get(k) || { LOJA: loja, FABRICANTE: fab, GRIFE: grife, PAR: nome, _pares: 0, _vLente: 0, _vExtra: 0, _bruto: 0, _desc: 0, _custo: 0, _liqC: 0, _os: new Set() };
+    const qtd = p.lente ? num(p.lente.QUANTIDADE) : 0;
+    g._pares += p.lente ? Math.max(1, Math.round(qtd / LR_PECAS_POR_PAR)) : 0;
+    if (p.lente) g._vLente += num(p.lente.LIQUIDOPRODUTO);
+    p.extras.forEach(x => { g._vExtra += num(x.LIQUIDOPRODUTO); });
+    [p.lente, ...p.extras].filter(Boolean).forEach(x => {
+      g._bruto += num(x.VALORBRUTOPRODUTO); g._desc += num(x.DESCPRODUTO);
+      const cu = custoDe(x); if (cu > 0) { g._custo += cu; g._liqC += num(x.LIQUIDOPRODUTO); }
+    });
+    if (base.OS) g._os.add(String(base.OS));
+    grupos.set(k, g);
+  });
+  const linhas = [...grupos.values()].map(g => {
+    const total = g._vLente + g._vExtra;
+    return {
+      LOJA: g.LOJA, FABRICANTE: g.FABRICANTE, GRIFE: g.GRIFE, 'PAR (LENTE {TRAT · COR})': g.PAR,
+      'QTDE PARES': g._pares,
+      'VALOR LENTE': Math.round(g._vLente * 100) / 100,
+      'VALOR TRAT + COR': Math.round(g._vExtra * 100) / 100,
+      'VALOR TOTAL': Math.round(total * 100) / 100,
+      'PRECO MEDIO PAR': g._pares ? Math.round(total / g._pares * 100) / 100 : '',
+      'VALOR BRUTO': Math.round(g._bruto * 100) / 100,
+      'DESCONTO': Math.round(g._desc * 100) / 100,
+      ...(c.custo ? {
+        'CUSTO': Math.round(g._custo * 100) / 100,
+        'MARKUP MEDIO': g._custo > 0 ? Math.round(g._liqC / g._custo * 100) / 100 : '',
+        'MARGEM %': g._liqC > 0 && g._custo > 0 ? Math.round((1 - g._custo / g._liqC) * 1000) / 10 : ''
+      } : {}),
+      'QTDE OS': g._os.size
+    };
+  }).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['VALOR TOTAL'] - a['VALOR TOTAL']);
+
+  const totPares = linhas.reduce((t, l) => t + l['QTDE PARES'], 0);
+  const totValor = linhas.reduce((t, l) => t + l['VALOR TOTAL'], 0);
+  const sub = document.getElementById('subLentesRel');
+  if (sub) sub.textContent = totPares ? `${totPares.toLocaleString('pt-BR')} pares · ${formatarMoedaBR(totValor)} · ${porOS.size.toLocaleString('pt-BR')} OS` : 'sem lentes na consulta';
+  const info = document.getElementById('lrCampos');
+  if (info) info.innerHTML = `👓 <b>Agrupado por par</b>: em cada OS, a lente + o tratamento + a coloração da mesma grife viram <b>1 par</b>, com o valor somado (sem armação).
+    <br>${porOS.size.toLocaleString('pt-BR')} OS · <b>${totPares.toLocaleString('pt-BR')} pares</b> · ${formatarMoedaBR(totValor)} · preço médio do par ${totPares ? formatarMoedaBR(totValor / totPares) : '—'}
+    · ${nTrat.toLocaleString('pt-BR')} tratamento(s) e ${nCor.toLocaleString('pt-BR')} coloração(ões) somados${soltos ? ` · <span class="lr-falta">${soltos} sem lente na OS</span>` : ''}
+    <br><small>O nome mostra entre chaves o que foi somado à lente: <b>{trat: … · cor: …}</b>. Se a OS tem lentes de grifes diferentes, o tratamento vai para a lente da mesma grife.</small>`;
+  lrGrade.op.primeiras = ['LOJA', 'FABRICANTE', 'GRIFE', 'PAR (LENTE {TRAT · COR})'];
+  lrGrade.op.nomeArquivo = 'lentes_agrupado_por_par';
+  lrGrade.definir(linhas);
+}
 function lrAlternarTodos(cb) { lr.todos = !!cb.checked; lrDesenhar(); }
