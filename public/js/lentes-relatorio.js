@@ -9,8 +9,8 @@
  *
  * Card 2 · AGRUPADO POR PAR: cada OS vira "pares" = lente + tratamento + coloração da
  * mesma grife, com o valor somado (sem armação). O nome mostra o que foi somado:
- *   ZEISS ACABADA CLEARVIEW … {trat · cor}  (só marca o que foi somado, para a mesma
- *   lente totalizar junto em várias OS; o nome de cada tratamento fica no Relatório)
+ *   uma linha por lente (código), somando todos os pares dela:
+ *   20001212 ZEISS ACABADA … (trat, cor) · 4 pares = 1 só lente + 1 só trat + 1 só cor + 1 trat e cor
  *
  * Lente = item que não é armação e cuja LINHA fala em lente, ou cuja grife/descrição
  * é de fabricante de lente. A caixa "outros itens" mostra também o resto (serviços,
@@ -207,14 +207,21 @@ function lrDesenharAgrupado() {
     // só a marca do que foi somado (não o nome), para a mesma lente totalizar junto
     const temTrat = p.extras.some(x => lrPapel(x, c) === 'trat');
     const temCor = p.extras.some(x => lrPapel(x, c) === 'cor');
-    const chaves = [temTrat ? 'trat' : '', temCor ? 'cor' : ''].filter(Boolean).join(' · ');
+    // UMA linha por lente (código): sem nada, com trat, com cor e com os dois somam juntos
     const nomeLente = p.lente ? val(p.lente, c.descricao) : '(sem lente na OS)';
-    const nome = nomeLente + (chaves ? ` {${chaves}}` : '');
+    const codigo = p.lente && c.codigo ? lrValor(p.lente[c.codigo]) : '';
     const loja = lrLoja(base), fab = p.lente ? val(p.lente, c.fornecedor) : '—', grife = val(base, c.grife);
-    const k = [loja, fab, grife, nome].join('|');
-    const g = grupos.get(k) || { LOJA: loja, FABRICANTE: fab, GRIFE: grife, PAR: nome, _pares: 0, _vLente: 0, _vExtra: 0, _bruto: 0, _desc: 0, _custo: 0, _liqC: 0, _os: new Set() };
+    const k = [loja, fab, grife, codigo || nomeLente].join('|');
+    const g = grupos.get(k) || { LOJA: loja, FABRICANTE: fab, GRIFE: grife, CODIGO: codigo || '—', LENTE: nomeLente, _pares: 0, _pTrat: 0, _pCor: 0, _pAmbos: 0, _pSem: 0, _vLente: 0, _vExtra: 0, _bruto: 0, _desc: 0, _custo: 0, _liqC: 0, _os: new Set() };
     const qtd = p.lente ? num(p.lente.QUANTIDADE) : 0;
-    g._pares += p.lente ? Math.max(1, Math.round(qtd / LR_PECAS_POR_PAR)) : 0;
+    const nPares = p.lente ? Math.max(1, Math.round(qtd / LR_PECAS_POR_PAR)) : 0;
+    g._pares += nPares;
+    // colunas exclusivas: somam o total de pares (só lente + só trat + só cor + trat e cor)
+    if (temTrat && temCor) g._pAmbos += nPares;
+    else if (temTrat) g._pTrat += nPares;
+    else if (temCor) g._pCor += nPares;
+    else g._pSem += nPares;
+    if (!p.lente) { g._soTrat = (g._soTrat || 0) + 1; if (temTrat) g._fTrat = true; if (temCor) g._fCor = true; }
     if (p.lente) g._vLente += num(p.lente.LIQUIDOPRODUTO);
     p.extras.forEach(x => { g._vExtra += num(x.LIQUIDOPRODUTO); });
     [p.lente, ...p.extras].filter(Boolean).forEach(x => {
@@ -226,9 +233,15 @@ function lrDesenharAgrupado() {
   });
   const linhas = [...grupos.values()].map(g => {
     const total = g._vLente + g._vExtra;
+    const marcas = [(g._pTrat || g._pAmbos || g._fTrat) ? 'trat' : '', (g._pCor || g._pAmbos || g._fCor) ? 'cor' : ''].filter(Boolean).join(', ');
     return {
-      LOJA: g.LOJA, FABRICANTE: g.FABRICANTE, GRIFE: g.GRIFE, 'PAR (LENTE {TRAT · COR})': g.PAR,
+      LOJA: g.LOJA, FABRICANTE: g.FABRICANTE, GRIFE: g.GRIFE, CODIGO: g.CODIGO,
+      'LENTE (TRAT, COR)': g.LENTE + (marcas ? ` (${marcas})` : ''),
       'QTDE PARES': g._pares,
+      'QTDE SO LENTE': g._pSem,
+      'QTDE SO TRAT': g._pTrat,
+      'QTDE SO COR': g._pCor,
+      'QTDE TRAT E COR': g._pAmbos,
       'VALOR LENTE': Math.round(g._vLente * 100) / 100,
       'VALOR TRAT + COR': Math.round(g._vExtra * 100) / 100,
       'VALOR TOTAL': Math.round(total * 100) / 100,
@@ -252,8 +265,8 @@ function lrDesenharAgrupado() {
   if (info) info.innerHTML = `👓 <b>Agrupado por par</b>: em cada OS, a lente + o tratamento + a coloração da mesma grife viram <b>1 par</b>, com o valor somado (sem armação).
     <br>${porOS.size.toLocaleString('pt-BR')} OS · <b>${totPares.toLocaleString('pt-BR')} pares</b> · ${formatarMoedaBR(totValor)} · preço médio do par ${totPares ? formatarMoedaBR(totValor / totPares) : '—'}
     · ${nTrat.toLocaleString('pt-BR')} tratamento(s) e ${nCor.toLocaleString('pt-BR')} coloração(ões) somados${soltos ? ` · <span class="lr-falta">${soltos} sem lente na OS</span>` : ''}
-    <br><small>Entre chaves, o que foi somado à lente: <b>{trat}</b> tratamento, <b>{cor}</b> coloração. O nome de cada tratamento/coloração fica no card Relatório. Se a OS tem lentes de grifes diferentes, o tratamento vai para a lente da mesma grife.</small>`;
-  lrGrade.op.primeiras = ['LOJA', 'FABRICANTE', 'GRIFE', 'PAR (LENTE {TRAT · COR})'];
+    <br><small><b>Uma linha por lente</b> (código): somam juntos os pares só com a lente, com tratamento, com coloração e com os dois. Entre parênteses, o que apareceu em algum par: <b>(trat, cor)</b>; as colunas <b>só lente · só trat · só cor · trat e cor</b> mostram quantos e somam o total de pares. O nome de cada tratamento/coloração fica no card Relatório. Se a OS tem lentes de grifes diferentes, o tratamento vai para a lente da mesma grife.</small>`;
+  lrGrade.op.primeiras = ['LOJA', 'FABRICANTE', 'GRIFE', 'CODIGO', 'LENTE (TRAT, COR)'];
   lrGrade.op.nomeArquivo = 'lentes_agrupado_por_par';
   lrGrade.definir(linhas);
 }
