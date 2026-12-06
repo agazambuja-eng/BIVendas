@@ -671,10 +671,10 @@
             <p class="tv-nota">Toque em <b>só esta</b> para ver uma loja. Trocar as lojas filtra na hora, sem buscar de novo.</p>
           </div>
         </div>
-        <label title="Data da última compra do produto (para uma compra só, use o mesmo dia nos dois campos)">Compra de <input type="date" id="ppCompraDe" onchange="ppDesenhar()"></label>
+        <label title="Data da última compra do produto (para uma compra só, use o mesmo dia nos dois campos)">Compra de <input type="date" id="ppCompraDe" onchange="ppMudouDesde()"></label>
         <label>até <input type="date" id="ppCompraAte" onchange="ppDesenhar()"></label>
-        <label>Tipo <select id="ppTipo" onchange="ppDesenhar()"><option value="">Todos os tipos</option></select></label>
-        <button type="button" id="ppBtnAtualizar" class="btn-comparar-lojas" onclick="ppCarregar(true)">🔄 Atualizar estoque</button>
+        <label>Linha <select id="ppTipo" onchange="ppDesenhar()"><option value="">Todas as linhas</option></select></label>
+        <button type="button" id="ppBtnAtualizar" class="btn-comparar-lojas" onclick="ppCarregar(true)" title="Busca de novo no kardex do SavWin">🔄 Atualizar</button>
         <small id="ppInfo" class="cm-nota"></small>
       </div>
       <div id="ppStatus" class="ee-status" style="display: none;"></div>
@@ -690,8 +690,8 @@
         <button type="button" data-v="produto" onclick="ppEscolherVisao('produto')">📋 Por produto</button>
       </div>
       </div>
-      <div id="ppGrade"><p class="gx-vazio">Abrindo a aba, o BI busca o estoque das lojas da consulta.</p></div>
-      <p class="cm-nota pp-nota">Para cada produto comprado no período (data da <b>última compra</b> na loja): <b>vendido</b> = teve venda depois da compra (vendeu tudo, se o estoque zerou; vendeu parte, se ainda tem); <b>não vendido</b> = nenhuma venda desde a compra. A API traz o estoque de <b>hoje</b>; se o produto foi comprado de novo depois, vale a compra mais recente; transferências entre lojas não aparecem.</p>
+      <div id="ppGrade"><p class="gx-vazio">Abrindo a aba, o BI busca no kardex do SavWin as compras desde a data e o que vendeu depois.</p></div>
+      <p class="cm-nota pp-nota">Fonte: <b>kardex</b> do SavWin (compras, vendas, devoluções e ajustes, com o saldo de cada produto). Para cada produto comprado no período, na loja: <b>vendido</b> = vendeu depois da 1ª compra do período (devolução volta); <b>vendeu tudo</b> se o saldo de hoje zerou; <b>não vendido</b> = nenhuma venda desde a compra. O kardex usa a sua <b>Conexão SavWin</b>.</p>
     </div>
   </div>
 
