@@ -245,7 +245,9 @@ function ppDesenhar() {
     ppGrade.op.primeiras = ['LOJA', 'SITUACAO', 'LINHA', 'GRIFE', 'PRODUTO'];
     ppGrade.definir(lista.map(r => ({
       LOJA: r.loja, SITUACAO: r.rotulo, LINHA: r.linha, GRIFE: r.grife, PRODUTO: r.produto, CODIGO: r.codigo, FORNECEDOR: r.fornecedor,
-      'DATA COMPRA': ppBR(r.compra1), 'QTDE COMPRADA': r.qtdComprada, 'QTDE VENDIDA': r.vendida, 'QTDE SALDO HOJE': r.saldo,
+      'QTDE ESTOQUE ANTES DA COMPRA': r.estoqueAntes ?? '',
+      'DATA 1A COMPRA': ppBR(r.compra1), 'DATA ULTIMA COMPRA': r.nCompras > 1 ? ppBR(r.compraUlt) : '',
+      'QTDE COMPRADA': r.qtdComprada, 'QTDE VENDIDA': r.vendida, 'QTDE SALDO HOJE': r.saldo,
       '1A VENDA': ppBR(r.venda1), 'ULTIMA VENDA': ppBR(r.vendaUlt),
       'DIAS ATE 1A VENDA': r.venda1 ? ppDiasEntre(r.compra1, r.venda1) : '',
       'DIAS SEM VENDER': r.sit === 'nao' ? ppDias(r.compra1) ?? '' : (r.vendaUlt && r.saldo > 0 ? ppDias(r.vendaUlt) ?? '' : ''),
