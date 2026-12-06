@@ -12,7 +12,15 @@
  *   saiu sem venda = saldo zerou sem venda (ajuste/transferência)
  */
 const pp = { base: null, quando: '', carregando: false, visao: 'resumo', situacao: 'nao', lojasSel: null, lojasDaConsulta: '', pediu: false, desdeCarregado: '', info: null };
-const ppGrade = new GradeExcel('ppGrade', { nomeArquivo: 'produtos_parados', porPagina: 300, detalhe: l => ppDetalhe(l) });
+const ppGrade = new GradeExcel('ppGrade', { nomeArquivo: 'produtos_parados', porPagina: 300, detalhe: l => ppDetalhe(l), extra: { PRODUTO: l => ppIcones(l.PRODUTO, l.GRIFE, l['CUSTO COMPRA UNIT']) } });
+
+/** Ícones de pesquisa do produto (iguais aos de Armações/Encalhados): 🔍 imagens, Google Shopping, Mercado Livre e IA. */
+function ppIcones(produto, grife, custo) {
+  if (!produto || typeof linkImagemProduto !== 'function') return '';
+  const p = { descricao: produto, grife };
+  const refs = Number(custo) > 0 ? [{ valor: Number(custo), rotulo: 'Nosso custo' }] : null;
+  return `<span class="pl-icones"><a class="la-lupa" href="${linkImagemProduto(p)}" target="_blank" rel="noopener noreferrer" title="Ver imagens deste produto na internet (Google Imagens)" onclick="event.stopPropagation()">🔍</a>${typeof linksPrecoProduto === 'function' ? linksPrecoProduto(p, refs) : ''}</span>`;
+}
 const ppFonte = new WeakMap();   // linha da grade → produto(s) do kardex, para o triângulo ▶
 
 const ppISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -312,7 +320,7 @@ function ppDetalheGrupo(itens) {
   return `<div class="pp-det-tab"><table>
     <thead><tr><th></th><th>Código</th><th>Produto</th><th>Situação</th><th class="gx-num">Antes</th><th class="gx-num">Comprada</th><th class="gx-num">Vendida</th><th class="gx-num">Saldo</th>
       <th>1ª compra</th><th>Últ. venda</th><th class="gx-num">Dias sem vender</th><th class="gx-num">Custo em estoque</th></tr></thead>
-    <tbody>${lista.slice(0, max).map(r => `<tr><td>${ppSitIcone(r)}</td><td>${escHTML(r.codigo || '')}</td><td>${escHTML(r.produto || '')}</td><td>${escHTML(r.rotulo)}</td>
+    <tbody>${lista.slice(0, max).map(r => `<tr><td>${ppSitIcone(r)}</td><td>${escHTML(r.codigo || '')}</td><td>${escHTML(r.produto || '')}${ppIcones(r.produto, r.grife, r.custoCompra)}</td><td>${escHTML(r.rotulo)}</td>
       <td class="gx-num">${ppN(r.estoqueAntes || 0)}</td><td class="gx-num">${ppN(r.qtdComprada)}</td><td class="gx-num">${ppN(r.vendida)}</td><td class="gx-num">${ppN(r.saldo)}</td>
       <td>${ppBR(r.compra1)}</td><td>${ppBR(r.vendaUlt)}</td><td class="gx-num">${ppSemVender(r) ?? ''}</td><td class="gx-num">${ppR(r.custoParado)}</td></tr>`).join('')}</tbody>
   </table>${lista.length > max ? `<small class="cm-nota">Mostrando ${max} de ${lista.length}. Use a visão 📋 Por produto para ver todos.</small>` : ''}</div>`;

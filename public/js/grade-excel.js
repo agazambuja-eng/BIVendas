@@ -7,6 +7,7 @@
  *   g.definir(linhas);          // linhas = array de objetos da API
  *
  *   Opcional: { detalhe: linha => html } põe um triângulo ▶ em cada linha que abre o html embaixo.
+ *             { extra: { COLUNA: linha => html } } acrescenta html (ex.: ícones 🔍) depois do texto da célula.
  */
 class GradeExcel {
   constructor(idContainer, opcoes = {}) {
@@ -120,7 +121,8 @@ class GradeExcel {
           <thead><tr>${det ? `<th class="gx-exp"><button type="button" class="gx-tri" onclick="${me}.alternarTodos()" title="Abrir / fechar todas as linhas mostradas">${todosAbertos ? '▼' : '▶'}</button></th>` : ''}${cab}</tr></thead>
           <tbody>${mostrar.map(l => {
             const i = idx.get(l), aberto = det && this.abertos.has(i);
-            const tds = this.colunas.map(c => `<td class="${c.tipo === 'num' ? 'gx-num' : ''}">${escHTML(this.texto(c, l))}</td>`).join('');
+            const extra = this.op.extra || {};
+            const tds = this.colunas.map(c => `<td class="${c.tipo === 'num' ? 'gx-num' : ''}">${escHTML(this.texto(c, l))}${typeof extra[c.chave] === 'function' ? (extra[c.chave](l) || '') : ''}</td>`).join('');
             if (!det) return `<tr>${tds}</tr>`;
             return `<tr class="${aberto ? 'gx-aberta' : ''}"><td class="gx-exp"><button type="button" class="gx-tri" onclick="${me}.alternar(${i})" title="${aberto ? 'Fechar' : 'Ver detalhes'}">${aberto ? '▼' : '▶'}</button></td>${tds}</tr>` +
               (aberto ? `<tr class="gx-det"><td colspan="${this.colunas.length + 1}">${this.op.detalhe(l) || '<small class="cm-nota">Sem detalhes.</small>'}</td></tr>` : '');
