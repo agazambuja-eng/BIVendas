@@ -1,7 +1,10 @@
 /**
  * Estoque encalhado · rota /consultaestoque
  *
- * Fonte: SavWin  POST api/Relatorios/EstoqueAnaliticoGrid  {"MOSTRAESTOQUEZERO":"N"}
+ * Fonte: SavWin  POST api/Relatorios/EstoqueAnaliticoGrid  {"MOSTRAESTOQUEZERO":"S"}
+ * Com estoque zerado vêm também os itens que já venderam tudo (aba Produtos parados ·
+ * vendidos × não vendidos desde a compra). Desses, guardamos só os comprados nos últimos
+ * 2 anos. Para voltar a só itens com estoque: variável ESTOQUE_INCLUIR_ZERADOS=N no Render.
  * A API devolve o estoque de TODAS as lojas (não recebe filtro de loja), então:
  *  - guardamos o resultado em cache por alguns minutos (a consulta é pesada);
  *  - cada usuário recebe só as lojas que pode ver (middleware restringirLojas);
@@ -16,6 +19,9 @@ const zlib = require('zlib');
 const VALIDADE_CACHE_MS = 30 * 60 * 1000;      // 30 min
 const LIMITE_SAVWIN_MS = 15 * 60 * 1000;       // espera a SavWin até 15 min
 const INTERVALO_MIN_ATUALIZAR_MS = 2 * 60 * 1000; // "atualizar agora" no máximo a cada 2 min
+
+const INCLUIR_ZERADOS = String(process.env.ESTOQUE_INCLUIR_ZERADOS || 'S').toUpperCase() !== 'N';
+const ZERADOS_DIAS = 730;   // zerados: só os comprados nos últimos 2 anos
 
 let cache = null;          // { quando, linhas, dic, campos }
 let buscando = null;       // { inicio, promessa } busca em andamento (só uma por vez)
@@ -105,10 +111,15 @@ function compactar(lista) {
   };
 
   const linhas = [];
+  const limiteZerado = new Date(Date.now() - ZERADOS_DIAS * 864e5).toISOString().slice(0, 10);
   for (const it of lista) {
     if (!it || typeof it !== 'object') continue;
     const estoque = numero(k.estoque && it[k.estoque]);
-    if (!estoque) continue;
+    if (!estoque) {
+      // zerado: só interessa se foi comprado (recentemente) — é o "vendeu tudo"
+      const compra = dataISO(k.ultCompra && it[k.ultCompra]);
+      if (!INCLUIR_ZERADOS || !compra || compra < limiteZerado) continue;
+    }
     const custoUnit = numero(k.custo && it[k.custo]);
     const valor = k.valorizacao ? numero(it[k.valorizacao]) : estoque * custoUnit;
     linhas.push([
@@ -178,7 +189,7 @@ async function buscarNaSavwin(headers) {
   const inicio = Date.now();
   let resposta;
   try {
-    resposta = await postarJSON(URL_ESTOQUE, { MOSTRAESTOQUEZERO: 'N' }, headers, LIMITE_SAVWIN_MS);
+    resposta = await postarJSON(URL_ESTOQUE, { MOSTRAESTOQUEZERO: INCLUIR_ZERADOS ? 'S' : 'N' }, headers, LIMITE_SAVWIN_MS);
   } catch (err) {
     const seg = Math.round((Date.now() - inicio) / 1000);
     throw new Error(err.http ? `${err.message} (após ${seg} s)` : explicarErroRede(err, seg));
@@ -186,7 +197,7 @@ async function buscarNaSavwin(headers) {
   const lista = listaDaResposta(resposta);
   resposta = null;
   const base = { quando: Date.now(), ...compactar(lista) };
-  console.log(`Estoque SavWin: ${lista.length} itens recebidos, ${base.linhas.length} com estoque, ` +
+  console.log(`Estoque SavWin: ${lista.length} itens recebidos, ${base.linhas.length} guardados (com estoque + zerados comprados em 2 anos), ` +
     `${Math.round((Date.now() - inicio) / 1000)} s, memória ${Math.round(process.memoryUsage().rss / 1048576)} MB`);
   return base;
 }

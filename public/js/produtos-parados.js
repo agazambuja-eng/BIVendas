@@ -8,7 +8,7 @@
  * ou nunca vendeu). Opcional: só o que foi comprado antes da data (ignora o que chegou depois).
  * Duas visões na grade padrão: por loja × tipo × grife (resumo) e por produto.
  */
-const pp = { base: null, quando: '', carregando: false, visao: 'resumo', lojasSel: null, lojasDaConsulta: '', pediu: false };
+const pp = { base: null, quando: '', carregando: false, visao: 'resumo', situacao: 'nao', lojasSel: null, lojasDaConsulta: '', pediu: false };
 const ppGrade = new GradeExcel('ppGrade', { nomeArquivo: 'produtos_parados', porPagina: 300 });
 
 const ppISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -26,8 +26,11 @@ function ppLojas() {
 }
 
 function ppDataPadrao() {
-  const el = document.getElementById('ppDesde');
-  if (el && !el.value) { const d = new Date(); d.setDate(d.getDate() - 180); el.value = ppISO(d); }
+  // padrão: compras de 90 a 30 dias atrás (tiveram pelo menos 1 mês para vender)
+  const de = document.getElementById('ppCompraDe'), ate = document.getElementById('ppCompraAte');
+  const dias = n => { const d = new Date(); d.setDate(d.getDate() - n); return ppISO(d); };
+  if (de && !de.value) de.value = dias(90);
+  if (ate && !ate.value) ate.value = dias(30);
 }
 
 // ------------------------------------------------------------ lojas (marcar / desmarcar)
@@ -161,7 +164,7 @@ async function ppCarregar(atualizar) {
     ppMontarTipos();
     ppDesenhar();
     ppBadge('');
-    if (pp.pediu && !ppEstaAberta()) ppAviso(`🧊 <b>Produtos parados</b> prontos: ${ppN(ppParados().length)} produtos parados.`, 'Ver');
+    if (pp.pediu && !ppEstaAberta()) ppAviso(`🧊 <b>Produtos parados</b> prontos: ${ppN(ppComprados().filter(r => r.sit === 'nao').length)} não vendidos desde a compra.`, 'Ver');
   } catch (e) {
     ppStatus(`⚠️ ${escHTML(e.message)}`);
     ppBadge('⚠️', e.message);
@@ -188,72 +191,96 @@ function ppMontarTipos() {
   if (tipos.includes(atual)) sel.value = atual;
 }
 
-/** Filtra o estoque pelos critérios da tela. */
-function ppParados() {
-  const desde = (document.getElementById('ppDesde') || {}).value || '';
-  const soComprados = !!(document.getElementById('ppSoComprados') || {}).checked;
+/**
+ * Situação de cada produto em relação à própria última compra:
+ *   vendeu tudo  = vendeu depois da compra e o estoque zerou
+ *   vendeu parte = vendeu depois da compra e ainda tem estoque
+ *   não vendeu   = nenhuma venda desde a compra (tem estoque)
+ *   saiu sem venda = estoque zerou sem venda depois da compra (transferência/ajuste)
+ */
+function ppClassificar(r) {
+  const vendeu = !!(r.ultVenda && r.ultCompra && r.ultVenda >= r.ultCompra);
+  if (vendeu) return r.estoque > 0 ? { sit: 'vendidos', rotulo: 'vendeu parte' } : { sit: 'vendidos', rotulo: 'vendeu tudo' };
+  return r.estoque > 0 ? { sit: 'nao', rotulo: 'não vendeu' } : { sit: 'saiu', rotulo: 'saiu sem venda' };
+}
+
+/** Produtos com última compra no período, nas lojas e tipo escolhidos, já classificados. */
+function ppComprados() {
+  const de = (document.getElementById('ppCompraDe') || {}).value || '';
+  const ate = (document.getElementById('ppCompraAte') || {}).value || '';
   const tipo = (document.getElementById('ppTipo') || {}).value || '';
   const lojas = pp.lojasSel;
   return (pp.base || []).filter(r =>
-    r.estoque > 0 &&
+    r.ultCompra && (!de || r.ultCompra >= de) && (!ate || r.ultCompra <= ate) &&
     (!lojas || lojas.has(r.loja)) &&
-    (!tipo || (r.tipo || '(sem tipo)') === tipo) &&
-    (!r.ultVenda || r.ultVenda < desde) &&
-    (!soComprados || !r.ultCompra || r.ultCompra < desde));
+    (!tipo || (r.tipo || '(sem tipo)') === tipo)
+  ).map(r => ({ ...r, ...ppClassificar(r) }));
 }
+
+const ppDiasEntre = (a, b) => (a && b) ? Math.max(0, Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5)) : '';
 
 function ppDesenhar() {
   if (!pp.base) return;
-  const desde = (document.getElementById('ppDesde') || {}).value || '';
-  const lista = ppParados();
-  const tipo = (document.getElementById('ppTipo') || {}).value || '';
-  const universo = pp.base.filter(r => r.estoque > 0 && (!pp.lojasSel || pp.lojasSel.has(r.loja)) && (!tipo || (r.tipo || '(sem tipo)') === tipo));
-  const custoTotalEstoque = universo.reduce((t, r) => t + r.custo, 0);
-  const pecas = lista.reduce((t, r) => t + r.estoque, 0);
-  const custo = lista.reduce((t, r) => t + r.custo, 0);
-  const nunca = lista.filter(r => !r.ultVenda);
-  const semCusto = lista.filter(r => !r.custoUnit).reduce((t, r) => t + r.estoque, 0);
+  const de = (document.getElementById('ppCompraDe') || {}).value || '';
+  const ate = (document.getElementById('ppCompraAte') || {}).value || '';
+  const todos = ppComprados();
+  const vend = todos.filter(r => r.sit === 'vendidos'), nao = todos.filter(r => r.sit === 'nao'), saiu = todos.filter(r => r.sit === 'saiu');
+  const tudo = vend.filter(r => r.rotulo === 'vendeu tudo').length;
+  const base = vend.length + nao.length;
+  const pctV = base ? (vend.length / base * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—';
+  const custoNao = nao.reduce((t, r) => t + r.custo, 0);
+  const semCusto = nao.filter(r => !r.custoUnit).reduce((t, r) => t + r.estoque, 0);
   const quando = pp.quando ? new Date(pp.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-  document.getElementById('ppInfo').textContent = `estoque de hoje${quando ? ' · atualizado ' + quando : ''} · ${new Set(lista.map(r => r.loja)).size} loja(s)`;
+  document.getElementById('ppInfo').textContent = `compras de ${ppBR(de) || '…'} a ${ppBR(ate) || 'hoje'} · estoque de hoje${quando ? ' · atualizado ' + quando : ''}`;
   document.getElementById('ppCards').innerHTML = [
-    ['Produtos parados', ppN(lista.length), `sem venda desde ${ppBR(desde)}`, ''],
-    ['Peças', ppN(pecas), `de ${ppN(universo.reduce((t, r) => t + r.estoque, 0))} em estoque`, ''],
-    ['Custo parado', ppR(custo), custoTotalEstoque ? `${(custo / custoTotalEstoque * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do estoque (custo)` : '', 'destaque'],
-    ['Nunca vendeu', ppN(nunca.length), `${ppN(nunca.reduce((t, r) => t + r.estoque, 0))} peças · ${ppR(nunca.reduce((t, r) => t + r.custo, 0))}`, ''],
-    ['Sem custo no SavWin', ppN(semCusto), 'peças: o custo parado fica menor que o real', semCusto ? 'cmv-atencao' : '']
+    ['Comprados no período', ppN(todos.length), `produtos em ${new Set(todos.map(r => r.loja)).size} loja(s)`, ''],
+    ['✅ Vendidos', ppN(vend.length), `${pctV} dos comprados · ${ppN(tudo)} venderam tudo · ${ppN(vend.length - tudo)} parte`, 'destaque'],
+    ['⛔ Não vendidos', ppN(nao.length), `${ppN(nao.reduce((t, r) => t + r.estoque, 0))} peças paradas desde a compra`, ''],
+    ['Custo parado', ppR(custoNao), 'dos não vendidos (estoque de hoje × custo)', ''],
+    ...(saiu.length ? [['Saiu sem venda', ppN(saiu.length), 'estoque zerou sem venda depois da compra (transferência/ajuste)', '']] : []),
+    ['Sem custo no SavWin', ppN(semCusto), 'peças não vendidas sem custo: o custo parado fica menor', semCusto ? 'cmv-atencao' : '']
   ].map(([t, v, s, cl]) => `<div class="cm-card ${cl}"><span>${t}</span><b>${v}</b><small>${s}</small></div>`).join('');
 
+  const lista = pp.situacao === 'todos' ? todos : pp.situacao === 'vendidos' ? vend : nao;
+  const nomeSit = { nao: 'nao_vendidos', vendidos: 'vendidos', todos: 'todos' }[pp.situacao];
   if (pp.visao === 'produto') {
-    ppGrade.op.nomeArquivo = 'produtos_parados';
-    ppGrade.op.primeiras = ['LOJA', 'TIPO', 'GRIFE', 'PRODUTO'];
+    ppGrade.op.nomeArquivo = 'compras_' + nomeSit;
+    ppGrade.op.primeiras = ['LOJA', 'SITUACAO', 'TIPO', 'GRIFE', 'PRODUTO'];
     ppGrade.definir(lista.map(r => ({
-      LOJA: r.loja, TIPO: r.tipo, GRIFE: r.grife, FORNECEDOR: r.fornecedor, PRODUTO: r.produto, SEQUENCIAL: r.seq,
-      'QTDE ESTOQUE': r.estoque, 'CUSTO MEDIO UNIT': r.custoUnit, 'CUSTO TOTAL': r.custo,
-      'ULTIMA COMPRA': ppBR(r.ultCompra), 'DIAS DESDE A COMPRA': ppDias(r.ultCompra) ?? '',
-      'ULTIMA VENDA': ppBR(r.ultVenda), 'DIAS SEM VENDER': ppDias(r.ultVenda) ?? '',
-      SITUACAO: r.ultVenda ? 'parado' : 'nunca vendeu'
+      LOJA: r.loja, SITUACAO: r.rotulo, TIPO: r.tipo, GRIFE: r.grife, FORNECEDOR: r.fornecedor, PRODUTO: r.produto, SEQUENCIAL: r.seq,
+      'DATA COMPRA': ppBR(r.ultCompra), 'ULTIMA VENDA': ppBR(r.ultVenda),
+      'DIAS ATE VENDER': r.sit === 'vendidos' ? ppDiasEntre(r.ultCompra, r.ultVenda) : '',
+      'DIAS SEM VENDER': r.sit === 'nao' ? ppDias(r.ultCompra) ?? '' : '',
+      'QTDE ESTOQUE': r.estoque, 'CUSTO MEDIO UNIT': r.custoUnit, 'CUSTO TOTAL': r.custo
     })).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['CUSTO TOTAL'] - a['CUSTO TOTAL']));
   } else {
+    // o resumo conta TODOS os comprados da grife (para o % vendidos fazer sentido);
+    // o botão Vendidos / Não vendidos escolhe quais grifes aparecem
     const g = new Map();
-    lista.forEach(r => {
+    todos.forEach(r => {
       const k = [r.loja, r.tipo, r.grife].join('|');
-      const x = g.get(k) || { LOJA: r.loja, TIPO: r.tipo || '—', GRIFE: r.grife || '—', _prod: 0, _pecas: 0, _custo: 0, _nunca: 0, _compraMin: '', _compraMax: '', _diasVenda: [] };
-      x._prod++; x._pecas += r.estoque; x._custo += r.custo; if (!r.ultVenda) x._nunca++;
-      if (r.ultCompra && (!x._compraMin || r.ultCompra < x._compraMin)) x._compraMin = r.ultCompra;
-      if (r.ultCompra && (!x._compraMax || r.ultCompra > x._compraMax)) x._compraMax = r.ultCompra;
-      if (r.ultVenda) x._diasVenda.push(ppDias(r.ultVenda));
+      const x = g.get(k) || { LOJA: r.loja, TIPO: r.tipo || '—', GRIFE: r.grife || '—', _prod: 0, _vend: 0, _tudo: 0, _nao: 0, _pecas: 0, _custoNao: 0, _diasV: [], _diasN: [] };
+      x._prod++;
+      if (r.sit === 'vendidos') { x._vend++; if (r.rotulo === 'vendeu tudo') x._tudo++; x._diasV.push(ppDiasEntre(r.ultCompra, r.ultVenda)); }
+      if (r.sit === 'nao') { x._nao++; x._custoNao += r.custo; x._diasN.push(ppDias(r.ultCompra)); }
+      x._pecas += r.estoque;
       g.set(k, x);
     });
-    ppGrade.op.nomeArquivo = 'produtos_parados_resumo';
+    const media = l => l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : '';
+    ppGrade.op.nomeArquivo = 'compras_resumo_' + nomeSit;
     ppGrade.op.primeiras = ['LOJA', 'TIPO', 'GRIFE'];
-    ppGrade.definir([...g.values()].map(x => ({
-      LOJA: x.LOJA, TIPO: x.TIPO, GRIFE: x.GRIFE, 'QTDE PRODUTOS': x._prod, 'QTDE PECAS': Math.round(x._pecas * 1000) / 1000,
-      'CUSTO TOTAL': Math.round(x._custo * 100) / 100, 'QTDE NUNCA VENDEU': x._nunca,
-      'COMPRA MAIS ANTIGA': ppBR(x._compraMin), 'COMPRA MAIS RECENTE': ppBR(x._compraMax),
-      'MEDIA DIAS SEM VENDER': x._diasVenda.length ? Math.round(x._diasVenda.reduce((a, b) => a + b, 0) / x._diasVenda.length) : ''
-    })).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['CUSTO TOTAL'] - a['CUSTO TOTAL']));
+    const mostrar = x => pp.situacao === 'todos' || (pp.situacao === 'vendidos' ? x._vend > 0 : x._nao > 0);
+    ppGrade.definir([...g.values()].filter(mostrar).map(x => ({
+      LOJA: x.LOJA, TIPO: x.TIPO, GRIFE: x.GRIFE, 'QTDE PRODUTOS': x._prod,
+      'QTDE VENDIDOS': x._vend, 'QTDE VENDEU TUDO': x._tudo, 'QTDE NAO VENDIDOS': x._nao,
+      '% VENDIDOS': (x._vend + x._nao) ? Math.round(x._vend / (x._vend + x._nao) * 1000) / 10 : '',
+      'MEDIA DIAS ATE VENDER': media(x._diasV), 'MEDIA DIAS SEM VENDER': media(x._diasN),
+      'QTDE PECAS EM ESTOQUE': Math.round(x._pecas * 1000) / 1000, 'CUSTO PARADO': Math.round(x._custoNao * 100) / 100
+    })).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['CUSTO PARADO'] - a['CUSTO PARADO']));
   }
   document.querySelectorAll('#ppVisao button').forEach(b => b.classList.toggle('ativo', b.dataset.v === pp.visao));
+  document.querySelectorAll('#ppSituacao button').forEach(b => b.classList.toggle('ativo', b.dataset.s === pp.situacao));
 }
 
+function ppEscolherSituacao(s) { pp.situacao = s; ppDesenhar(); }
 function ppEscolherVisao(v) { pp.visao = v; ppDesenhar(); }
