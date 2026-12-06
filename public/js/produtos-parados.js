@@ -238,6 +238,8 @@ function ppDesenhar() {
     ...(saiu.length ? [['Saiu sem venda', ppN(saiu.length), 'saldo zerou sem venda (ajuste/transferência)', '']] : [])
   ].map(([t, v, s, cl]) => `<div class="cm-card ${cl}"><span>${t}</span><b>${v}</b><small>${s}</small></div>`).join('');
 
+  // botões 🛒 Sugestão de compras / 🏷️ Sugestão de promoção (parados-sugestoes.js)
+  if (typeof psDesenhar === 'function' && psDesenhar(todos)) return;
   const lista = pp.situacao === 'todos' ? todos : pp.situacao === 'vendidos' ? vend : nao;
   const nomeSit = { nao: 'nao_vendidos', vendidos: 'vendidos', todos: 'todos' }[pp.situacao];
   if (pp.visao === 'produto') {

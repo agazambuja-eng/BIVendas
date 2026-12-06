@@ -213,7 +213,8 @@ async function cfgSalvarPlanosUsuario() {
 const RELATORIOS_IA = [
   ['precos', '🤖 Preço na web', 'Modal de preço de cada produto (lupa 🤖).', true],
   ['encalhados', '📦 Análise de encalhados', 'Botão "Analisar com IA" do Estoque encalhado (em lote).', true],
-  ['compras', '🛒 Compras (CMV)', 'CMV › Compras com IA: comprar ou não, quanto e de quais grifes.', false]
+  ['compras', '🛒 Compras (CMV)', 'CMV › Compras com IA: comprar ou não, quanto e de quais grifes.', false],
+  ['parados', '🧊 Produtos parados', 'Produtos parados › Sugestão de compras e Sugestão de promoção (botão "Analisar com IA").', false]
 ];
 function cfgDesenharIa() {
   const ia = cfg.ia || {}, rel = ia.relatorios || {};

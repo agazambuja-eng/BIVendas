@@ -679,6 +679,11 @@
       </div>
       <div id="ppStatus" class="ee-status" style="display: none;"></div>
       <div id="ppCards" class="cm-cards pp-cards"></div>
+      <div id="ppAcoes" class="ps-acoes">
+        <button type="button" data-m="compras" onclick="psEscolher('compras')"><b>🛒 Sugestão de compras</b><small>o que vendeu e precisa repor, por loja e item</small></button>
+        <button type="button" data-m="promocao" onclick="psEscolher('promocao')"><b>🏷️ Sugestão de promoção</b><small>o que está parado: quanto mais tempo, mais urgente desovar</small></button>
+      </div>
+      <div id="psPainel" class="ps-painel" style="display: none;"></div>
       <div class="pp-barra-sit">
       <div class="ca-alternar cmv-subabas pp-situacao" id="ppSituacao">
         <button type="button" data-s="nao" class="ativo" onclick="ppEscolherSituacao('nao')">⛔ Não vendidos</button>
@@ -996,5 +1001,6 @@
   <script src="/js/tour.js"></script>
   <script src="/js/tour-bi.js"></script>
   <script src="/js/produtos-parados.js"></script>
+  <script src="/js/parados-sugestoes.js"></script>
 </body>
 </html>
