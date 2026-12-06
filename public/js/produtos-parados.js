@@ -147,22 +147,12 @@ async function ppCarregar(atualizar) {
       if (!resp.ok) throw new Error(corpo.error || `Erro ${resp.status} ao buscar o estoque`);
       break;
     }
-    const c = {}; (corpo.colunas || []).forEach((n, i) => { c[n] = i; });
-    const dic = corpo.dic || {};
-    pp.base = (corpo.linhas || []).map(l => ({
-      loja: String(l[c.loja]), seq: String(l[c.seq] || ''), matid: String(l[c.matid] || ''),
-      produto: (dic.produto || [])[l[c.produto]] || '', fornecedor: (dic.fornecedor || [])[l[c.fornecedor]] || '',
-      tipo: (dic.tipo || [])[l[c.tipo]] || '', grife: (dic.grife || [])[l[c.grife]] || '',
-      estoque: Number(l[c.estoque]) || 0, custoUnit: Number(l[c.custoUnit]) || 0, custo: Number(l[c.custoTotal]) || 0,
-      ultVenda: l[c.ultVenda] || '', ultCompra: l[c.ultCompra] || ''
-    }));
-    pp.quando = corpo.quando || '';
-    pp.recebidoEm = Date.now();
-    ppStatus('');
+    ppAplicarResposta(corpo);
     ppSincronizarLojas();
     ppDesenharLojas();
     ppMontarTipos();
     ppDesenhar();
+    ppStatus(ppAvisoZerados());
     ppBadge('');
     if (pp.pediu && !ppEstaAberta()) ppAviso(`🧊 <b>Produtos parados</b> prontos: ${ppN(ppComprados().filter(r => r.sit === 'nao').length)} não vendidos desde a compra.`, 'Ver');
   } catch (e) {
@@ -174,6 +164,48 @@ async function ppCarregar(atualizar) {
     pp.carregando = false;
     if (bt) { bt.disabled = false; bt.textContent = '🔄 Atualizar estoque'; }
   }
+}
+
+/** Converte a resposta compacta do servidor e acompanha os zerados (vendeu tudo). */
+function ppAplicarResposta(corpo) {
+    const c = {}; (corpo.colunas || []).forEach((n, i) => { c[n] = i; });
+    const dic = corpo.dic || {};
+    pp.base = (corpo.linhas || []).map(l => ({
+      loja: String(l[c.loja]), seq: String(l[c.seq] || ''), matid: String(l[c.matid] || ''),
+      produto: (dic.produto || [])[l[c.produto]] || '', fornecedor: (dic.fornecedor || [])[l[c.fornecedor]] || '',
+      tipo: (dic.tipo || [])[l[c.tipo]] || '', grife: (dic.grife || [])[l[c.grife]] || '',
+      estoque: Number(l[c.estoque]) || 0, custoUnit: Number(l[c.custoUnit]) || 0, custo: Number(l[c.custoTotal]) || 0,
+      ultVenda: l[c.ultVenda] || '', ultCompra: l[c.ultCompra] || ''
+    }));
+    pp.quando = corpo.quando || '';
+    pp.recebidoEm = Date.now();
+    pp.zerados = corpo.zerados || null;
+    clearTimeout(pp.timerZerados);
+    if (pp.zerados && pp.zerados.estado === 'buscando') pp.timerZerados = setTimeout(ppRecarregarZerados, 30000);
+}
+
+/** Enquanto o servidor busca os zerados loja por loja, pega de novo a cada 30 s (sem tela de espera). */
+async function ppRecarregarZerados() {
+  if (pp.carregando) return;
+  try {
+    const resp = await fetchAutenticado('/consultaestoque', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ LOJAS: '', ATUALIZAR: false, ORIGEM: 'parados' })
+    });
+    if (resp.status !== 200) { pp.timerZerados = setTimeout(ppRecarregarZerados, 30000); return; }
+    ppAplicarResposta(await resp.json());
+    ppSincronizarLojas(); ppMontarTipos(); ppDesenhar();
+  } catch (e) { pp.timerZerados = setTimeout(ppRecarregarZerados, 60000); }
+}
+
+/** Aviso do andamento dos zerados, embaixo dos filtros. */
+function ppAvisoZerados() {
+  const z = pp.zerados;
+  if (!z || z.estado === 'ok') return '';
+  if (z.estado === 'buscando') return `⏳ Buscando também os produtos que <b>venderam tudo</b> (estoque zerado), loja por loja: ${z.feitas || 0} de ${z.lojas || '?'}. Até terminar, "vendeu tudo" fica de fora; a tela se atualiza sozinha.`;
+  if (z.estado === 'erro') return `⚠️ Não foi possível trazer os produtos que <b>venderam tudo</b> (estoque zerado): ${escHTML(z.mensagem || '')}. O restante está certo; "vendeu tudo" fica de fora.`;
+  if (z.estado === 'desligado') return 'ℹ️ A busca de produtos com estoque zerado está desligada (ESTOQUE_INCLUIR_ZERADOS=N): "vendeu tudo" não aparece.';
+  return '';
 }
 
 function ppNomeLoja(id) {
@@ -232,6 +264,7 @@ function ppDesenhar() {
   const semCusto = nao.filter(r => !r.custoUnit).reduce((t, r) => t + r.estoque, 0);
   const quando = pp.quando ? new Date(pp.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   document.getElementById('ppInfo').textContent = `compras de ${ppBR(de) || '…'} a ${ppBR(ate) || 'hoje'} · estoque de hoje${quando ? ' · atualizado ' + quando : ''}`;
+  if (!pp.carregando) ppStatus(ppAvisoZerados());
   document.getElementById('ppCards').innerHTML = [
     ['Comprados no período', ppN(todos.length), `produtos em ${new Set(todos.map(r => r.loja)).size} loja(s)`, ''],
     ['✅ Vendidos', ppN(vend.length), `${pctV} dos comprados · ${ppN(tudo)} venderam tudo · ${ppN(vend.length - tudo)} parte`, 'destaque'],
