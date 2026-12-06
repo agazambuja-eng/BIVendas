@@ -656,7 +656,7 @@
   <div id="conteudoAbaParados" style="display: none; flex-direction: column; gap: 15px;">
     <div style="background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd;">
       <div class="cm-cab">
-        <h3 style="margin: 0; color: #333; font-size: 16px;">🧊 Produtos parados <small class="arm-sub">estoque de hoje sem venda desde a data</small></h3>
+        <h3 style="margin: 0; color: #333; font-size: 16px;">🧊 Produtos parados <small class="arm-sub">o que foi comprado no período: vendido × não vendido desde a compra</small></h3>
       </div>
       <div class="cmv-filtros pp-filtros">
         <div class="pp-lojas-campo">
@@ -671,20 +671,27 @@
             <p class="tv-nota">Toque em <b>só esta</b> para ver uma loja. Trocar as lojas filtra na hora, sem buscar de novo.</p>
           </div>
         </div>
-        <label>Sem venda desde <input type="date" id="ppDesde" onchange="ppDesenhar()"></label>
-        <label class="pp-check" title="Deixa de fora o que chegou depois da data (comprado recentemente ainda não teve tempo de vender)"><input type="checkbox" id="ppSoComprados" checked onchange="ppDesenhar()"> só o que foi comprado antes dessa data</label>
+        <label title="Data da última compra do produto (para uma compra só, use o mesmo dia nos dois campos)">Compra de <input type="date" id="ppCompraDe" onchange="ppDesenhar()"></label>
+        <label>até <input type="date" id="ppCompraAte" onchange="ppDesenhar()"></label>
         <label>Tipo <select id="ppTipo" onchange="ppDesenhar()"><option value="">Todos os tipos</option></select></label>
         <button type="button" id="ppBtnAtualizar" class="btn-comparar-lojas" onclick="ppCarregar(true)">🔄 Atualizar estoque</button>
         <small id="ppInfo" class="cm-nota"></small>
       </div>
       <div id="ppStatus" class="ee-status" style="display: none;"></div>
       <div id="ppCards" class="cm-cards pp-cards"></div>
+      <div class="pp-barra-sit">
+      <div class="ca-alternar cmv-subabas pp-situacao" id="ppSituacao">
+        <button type="button" data-s="nao" class="ativo" onclick="ppEscolherSituacao('nao')">⛔ Não vendidos</button>
+        <button type="button" data-s="vendidos" onclick="ppEscolherSituacao('vendidos')">✅ Vendidos</button>
+        <button type="button" data-s="todos" onclick="ppEscolherSituacao('todos')">Todos</button>
+      </div>
       <div class="ca-alternar cmv-subabas" id="ppVisao">
         <button type="button" data-v="resumo" class="ativo" onclick="ppEscolherVisao('resumo')">📊 Por loja e grife</button>
         <button type="button" data-v="produto" onclick="ppEscolherVisao('produto')">📋 Por produto</button>
       </div>
+      </div>
       <div id="ppGrade"><p class="gx-vazio">Abrindo a aba, o BI busca o estoque das lojas da consulta.</p></div>
-      <p class="cm-nota pp-nota">Parado = tem estoque hoje e não vendeu desde a data (ou nunca vendeu). A API traz o estoque de <b>hoje</b>, a data da última venda e da última compra; transferências entre lojas não aparecem.</p>
+      <p class="cm-nota pp-nota">Para cada produto comprado no período (data da <b>última compra</b> na loja): <b>vendido</b> = teve venda depois da compra (vendeu tudo, se o estoque zerou; vendeu parte, se ainda tem); <b>não vendido</b> = nenhuma venda desde a compra. A API traz o estoque de <b>hoje</b>; se o produto foi comprado de novo depois, vale a compra mais recente; transferências entre lojas não aparecem.</p>
     </div>
   </div>
 

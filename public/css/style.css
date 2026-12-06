@@ -832,6 +832,8 @@ th.filtrada { color: #5ee7ff !important; }
 .pp-filtros .pp-check input { width: auto; margin: 0; }
 .pp-filtros select { padding: 6px 8px; border-radius: 6px; }
 .pp-cards { margin: 10px 0; }
+.pp-barra-sit { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.pp-barra-sit .cmv-subabas { margin: 0; }
 .pp-lojas-campo { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 210px; }
 .pp-lojas-campo .pp-rotulo { font-weight: bold; font-size: 13px; }
 .pp-painel-lojas { left: 0; right: auto; width: 300px; }

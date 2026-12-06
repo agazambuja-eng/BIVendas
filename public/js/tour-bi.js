@@ -63,8 +63,8 @@ const TOUR_ABAS = {
     { alvo: '#cmvSubabas', titulo: '📑 Três visões', texto: '<b>Análise CMV</b> (loja × mês), <b>Relatório contas a pagar</b> (parcela a parcela) e <b>Compras com IA</b> (quanto e de quais grifes comprar).' }
   ],
   parados: [
-    { alvo: '#conteudoAbaParados > :first-child', titulo: '🧊 Produtos parados', texto: 'O que tem em estoque <b>hoje</b> e não vende desde a data escolhida, com a última compra e a última venda de cada produto.' },
-    { alvo: '#ppCards', titulo: '💸 Quanto está parado', texto: 'Peças, custo parado, o que nunca vendeu e quanto do estoque isso representa. <b>Por loja e grife</b> resume; <b>Por produto</b> lista item a item.' }
+    { alvo: '#conteudoAbaParados > :first-child', titulo: '🧊 Produtos parados', texto: 'Escolha o período da <b>compra</b>: o BI separa o que foi comprado em <b>vendidos</b> (vendeu tudo ou parte) e <b>não vendidos</b> desde a compra.' },
+    { alvo: '#ppCards', titulo: '💸 Quanto está parado', texto: 'Comprados, % vendidos, não vendidos e o custo parado. Use <b>Não vendidos · Vendidos · Todos</b> e veja <b>por loja e grife</b> ou <b>por produto</b>.' }
   ],
   detalhes: [
     { alvo: '#conteudoAbaDetalhes > :first-child', titulo: '🔍 Detalhes de Vendas', texto: 'Cada item de cada OS do período, para conferir. Filtre as colunas como no Excel e exporte.' }
