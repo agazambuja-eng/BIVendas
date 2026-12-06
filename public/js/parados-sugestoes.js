@@ -6,6 +6,7 @@
  * Compras (recompra): o que vendeu depois da compra. Giro = vendido ÷ dias desde a compra.
  *   Sugerido = giro × cobertura desejada − saldo de hoje (vendeu tudo: pelo menos 1).
  *   Se o mesmo código está parado em outra loja, sugere transferir antes de comprar.
+ *   Custo estimado = sugerido × custo unitário da compra mais recente do código (qualquer loja).
  * Promoção: o que tem saldo e não vende (dias parado = desde a compra, ou desde a última
  *   venda se vendeu parte). Faixas de dias → desconto sugerido; a última faixa = desovar.
  *   Se o mesmo código vendeu em outra loja, sugere transferir antes do desconto.
@@ -35,8 +36,20 @@ function psMapaOutrasLojas(itens) {
   return m;
 }
 
+/** Por código: a compra mais recente em qualquer loja (custo unitário da nota), no kardex carregado. */
+function psUltimaCompra() {
+  const m = new Map();
+  (pp.base || []).forEach(r => {
+    if (!r.compraUlt || !(r.custoCompra > 0)) return;
+    const k = r.codigo || r.produto, x = m.get(k);
+    if (!x || r.compraUlt > x.data) m.set(k, { data: r.compraUlt, custo: r.custoCompra, loja: r.loja });
+  });
+  return m;
+}
+
 function psLinhasCompras(itens) {
   const outras = psMapaOutrasLojas(itens);
+  const ultima = psUltimaCompra();
   const cob = Math.max(0.5, Number(ps.cobertura) || 2);
   return itens.filter(r => r.vendida > 0).map(r => {
     const dias = Math.max(30, psDias(r.compra1));
@@ -45,12 +58,17 @@ function psLinhasCompras(itens) {
     let sug = Math.max(0, Math.ceil(giro * cob - Math.max(0, r.saldo)));
     if (!sug && r.saldo <= 0) sug = 1;
     const doador = (outras.get(r.codigo || r.produto) || { parado: [] }).parado.filter(p => p.loja !== r.loja);
+    const ult = ultima.get(r.codigo || r.produto) || { data: r.compraUlt, custo: r.custoCompra || 0, loja: r.loja };
+    const custoUnit = ult.custo || r.precoMedio || 0;
     const pontos = giro * (1 / (1 + (Number(ate1) || 0) / 30)) * (r.saldo <= 0 ? 1.5 : 1);
     return {
       _pontos: pontos, LOJA: r.loja, LINHA: r.linha, GRIFE: r.grife, PRODUTO: r.produto, CODIGO: r.codigo, FORNECEDOR: r.fornecedor,
       'QTDE COMPRADA': r.qtdComprada, 'QTDE VENDIDA': r.vendida, 'QTDE SALDO HOJE': r.saldo, 'DIAS ATE 1A VENDA': ate1,
       'GIRO MEDIO MES': Math.round(giro * 10) / 10, 'QTDE SUGERIDA': sug,
-      'CUSTO ESTIMADO': Math.round(sug * (r.custoCompra || r.precoMedio || 0) * 100) / 100,
+      'CUSTO UNIT ULTIMA COMPRA': Math.round(custoUnit * 100) / 100,
+      'DATA ULTIMA COMPRA': ppBR(ult.data), 'LOJA ULTIMA COMPRA': ult.loja,
+      'CUSTO MEDIO': Math.round((r.precoMedio || 0) * 100) / 100,
+      'CUSTO ESTIMADO': Math.round(sug * custoUnit * 100) / 100,
       'TRANSFERIR DE': doador.map(p => `${p.loja} (${p.saldo})`).join(', '),
       MOTIVO: `vendeu ${psN1(r.vendida)} de ${psN1(r.qtdComprada + (r.estoqueAntes || 0))} em ${psDias(r.compra1)} dias${ate1 !== '' ? `, 1ª venda em ${ate1} d` : ''}; saldo ${psN1(r.saldo)}`
     };
@@ -105,7 +123,7 @@ function psDesenhar(itens) {
   caixa.innerHTML = `
     <div class="ps-topo">
       <div><b>${compras ? '🛒 Sugestão de compras' : '🏷️ Sugestão de promoção'}</b>
-        <small>${compras ? 'o que vendeu depois da compra e precisa de reposição, por loja e item (giro × cobertura − saldo)' : 'o que tem saldo e não vende; quanto mais tempo parado, maior o desconto · transferir quando vendeu em outra loja'}</small></div>
+        <small>${compras ? 'o que vendeu depois da compra e precisa de reposição, por loja e item (giro × cobertura − saldo) · custo estimado = qtde sugerida × custo da última compra do código (qualquer loja)' : 'o que tem saldo e não vende; quanto mais tempo parado, maior o desconto · transferir quando vendeu em outra loja'}</small></div>
       <div class="ps-params">${params}</div>
     </div>
     <p class="ps-resumo">${resumo}</p>
