@@ -5,13 +5,15 @@
  *
  *   const g = new GradeExcel('idDoContainer', { nomeArquivo: 'contas_pagar' });
  *   g.definir(linhas);          // linhas = array de objetos da API
+ *
+ *   Opcional: { detalhe: linha => html } põe um triângulo ▶ em cada linha que abre o html embaixo.
  */
 class GradeExcel {
   constructor(idContainer, opcoes = {}) {
     this.id = idContainer;
     this.op = { nomeArquivo: 'grade', porPagina: 300, ...opcoes };
     this.linhas = []; this.colunas = []; this.filtros = {}; this.ordem = null; this.mostrar = this.op.porPagina;
-    this.popup = null;
+    this.popup = null; this.abertos = new Set();
     GradeExcel.todas[idContainer] = this;
   }
 
@@ -59,6 +61,7 @@ class GradeExcel {
     });
     Object.keys(this.filtros).forEach(k => { if (!chaves.includes(k)) delete this.filtros[k]; });
     this.mostrar = this.op.porPagina;
+    this.abertos = new Set();
     this.renderizar();
   }
   texto(col, l) {
@@ -94,6 +97,10 @@ class GradeExcel {
     const nFiltros = Object.values(this.filtros).filter(s => s && s.size).length;
     const mostrar = vis.slice(0, this.mostrar);
     const me = `GradeExcel.todas['${this.id}']`;
+    const det = typeof this.op.detalhe === 'function';
+    const idx = new Map(this.linhas.map((l, i) => [l, i]));
+    this.mostradas = mostrar.map(l => idx.get(l));
+    const todosAbertos = det && this.mostradas.length > 0 && this.mostradas.slice(0, 100).every(i => this.abertos.has(i));
     const totais = {};
     this.colunas.filter(c => c.tipo === 'num').forEach(c => { totais[c.chave] = vis.reduce((t, l) => t + (GradeExcel.numeroBR(l[c.chave]) || 0), 0); });
     const cab = this.colunas.map(c => {
@@ -110,12 +117,27 @@ class GradeExcel {
       </div>
       <div class="gx-rolagem">
         <table class="gx-tabela">
-          <thead><tr>${cab}</tr></thead>
-          <tbody>${mostrar.map(l => `<tr>${this.colunas.map(c => `<td class="${c.tipo === 'num' ? 'gx-num' : ''}">${escHTML(this.texto(c, l))}</td>`).join('')}</tr>`).join('')}</tbody>
-          <tfoot><tr>${this.colunas.map((c, i) => `<td class="${c.tipo === 'num' ? 'gx-num' : ''}">${i === 0 ? `TOTAL · ${vis.length.toLocaleString('pt-BR')}` : c.tipo === 'num' && !c.semTotal ? totais[c.chave].toLocaleString('pt-BR', c.inteiro ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}</td>`).join('')}</tr></tfoot>
+          <thead><tr>${det ? `<th class="gx-exp"><button type="button" class="gx-tri" onclick="${me}.alternarTodos()" title="Abrir / fechar todas as linhas mostradas">${todosAbertos ? '▼' : '▶'}</button></th>` : ''}${cab}</tr></thead>
+          <tbody>${mostrar.map(l => {
+            const i = idx.get(l), aberto = det && this.abertos.has(i);
+            const tds = this.colunas.map(c => `<td class="${c.tipo === 'num' ? 'gx-num' : ''}">${escHTML(this.texto(c, l))}</td>`).join('');
+            if (!det) return `<tr>${tds}</tr>`;
+            return `<tr class="${aberto ? 'gx-aberta' : ''}"><td class="gx-exp"><button type="button" class="gx-tri" onclick="${me}.alternar(${i})" title="${aberto ? 'Fechar' : 'Ver detalhes'}">${aberto ? '▼' : '▶'}</button></td>${tds}</tr>` +
+              (aberto ? `<tr class="gx-det"><td colspan="${this.colunas.length + 1}">${this.op.detalhe(l) || '<small class="cm-nota">Sem detalhes.</small>'}</td></tr>` : '');
+          }).join('')}</tbody>
+          <tfoot><tr>${det ? '<td></td>' : ''}${this.colunas.map((c, i) => `<td class="${c.tipo === 'num' ? 'gx-num' : ''}">${i === 0 ? `TOTAL · ${vis.length.toLocaleString('pt-BR')}` : c.tipo === 'num' && !c.semTotal ? totais[c.chave].toLocaleString('pt-BR', c.inteiro ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}</td>`).join('')}</tr></tfoot>
         </table>
       </div>
       ${vis.length > mostrar.length ? `<div class="gx-mais"><button type="button" class="btn-secundario cfg-btn-pequeno" onclick="${me}.mostrar += ${this.op.porPagina}; ${me}.renderizar()">Mostrar mais ${Math.min(this.op.porPagina, vis.length - mostrar.length)} (de ${(vis.length - mostrar.length).toLocaleString('pt-BR')} restantes)</button></div>` : ''}`;
+  }
+
+  /** Triângulo ▶: abre/fecha o detalhe de uma linha (índice em this.linhas). */
+  alternar(i) { if (this.abertos.has(i)) this.abertos.delete(i); else this.abertos.add(i); this.renderizar(); }
+  alternarTodos() {
+    const m = this.mostradas || [], alvo = m.slice(0, 100);   // abre no máximo 100 de uma vez
+    if (alvo.length && alvo.every(i => this.abertos.has(i))) m.forEach(i => this.abertos.delete(i));
+    else alvo.forEach(i => this.abertos.add(i));
+    this.renderizar();
   }
 
   // ------------------------------------------------------------ filtro (popup)

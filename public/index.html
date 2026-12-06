@@ -679,11 +679,6 @@
       </div>
       <div id="ppStatus" class="ee-status" style="display: none;"></div>
       <div id="ppCards" class="cm-cards pp-cards"></div>
-      <div id="ppAcoes" class="ps-acoes">
-        <button type="button" data-m="compras" onclick="psEscolher('compras')"><b>🛒 Sugestão de compras</b><small>o que vendeu e precisa repor, por loja e item</small></button>
-        <button type="button" data-m="promocao" onclick="psEscolher('promocao')"><b>🏷️ Sugestão de promoção</b><small>o que está parado: quanto mais tempo, mais urgente desovar</small></button>
-      </div>
-      <div id="psPainel" class="ps-painel" style="display: none;"></div>
       <div class="pp-barra-sit">
       <div class="ca-alternar cmv-subabas pp-situacao" id="ppSituacao">
         <button type="button" data-s="nao" class="ativo" onclick="ppEscolherSituacao('nao')">⛔ Não vendidos</button>
@@ -696,6 +691,13 @@
       </div>
       </div>
       <div id="ppGrade"><p class="gx-vazio">Abrindo a aba, o BI busca no kardex do SavWin as compras desde a data e o que vendeu depois.</p></div>
+      <h4 class="ps-titulo-sec">💡 Sugestões</h4>
+      <div id="ppAcoes" class="ps-acoes">
+        <button type="button" data-m="compras" onclick="psEscolher('compras')"><b>🛒 Sugestão de compras</b><small>o que vendeu e precisa repor, por loja e item</small></button>
+        <button type="button" data-m="promocao" onclick="psEscolher('promocao')"><b>🏷️ Sugestão de promoção</b><small>o que está parado: quanto mais tempo, mais urgente desovar</small></button>
+      </div>
+      <div id="psPainel" class="ps-painel" style="display: none;"></div>
+      <div id="psGrade"></div>
       <p class="cm-nota pp-nota">Fonte: <b>kardex</b> do SavWin (compras, vendas, devoluções e ajustes, com o saldo de cada produto). Para cada produto comprado no período, na loja: <b>vendido</b> = vendeu depois da 1ª compra do período (devolução volta); <b>vendeu tudo</b> se o saldo de hoje zerou; <b>não vendido</b> = nenhuma venda desde a compra. <b>Saldo de hoje</b> inclui o que já estava na loja antes da compra (coluna <b>estoque antes da compra</b>). O kardex usa a sua <b>Conexão SavWin</b>.</p>
     </div>
   </div>

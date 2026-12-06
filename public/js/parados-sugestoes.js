@@ -1,6 +1,7 @@
 /**
  * Produtos parados · botões 🛒 Sugestão de compras e 🏷️ Sugestão de promoção.
- * Usa os itens do kardex já filtrados na aba (lojas, período, linha) — ppComprados().
+ * Ficam abaixo da lista de produtos, com grade própria (psGrade). Usam os itens do kardex já
+ * filtrados na aba (lojas, período, linha) — ppComprados().
  *
  * Compras (recompra): o que vendeu depois da compra. Giro = vendido ÷ dias desde a compra.
  *   Sugerido = giro × cobertura desejada − saldo de hoje (vendeu tudo: pelo menos 1).
@@ -11,12 +12,14 @@
  * "Analisar com IA" manda os itens mais importantes para /ia/parados.
  */
 const ps = { modo: null, ia: {}, carregando: false, cobertura: 2, faixas: [[60, 10], [120, 20], [180, 30]] };
+const psGrade = new GradeExcel('psGrade', { nomeArquivo: 'sugestao', porPagina: 300 });
 const psDias = (a, b) => (a ? Math.max(0, Math.round(((b ? new Date(b + 'T12:00:00') : new Date()) - new Date(a + 'T12:00:00')) / 864e5)) : 0);
 const psN1 = v => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
 function psEscolher(modo) {
   ps.modo = ps.modo === modo ? null : modo;
   ppDesenhar();
+  if (ps.modo) setTimeout(() => document.getElementById('psPainel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
 }
 
 /** Por código: em que lojas vendeu e em que lojas está parado (para sugerir transferência). */
@@ -80,14 +83,13 @@ function psLinhasPromocao(itens) {
   }).filter(Boolean).sort((a, b) => b['DIAS PARADO'] - a['DIAS PARADO'] || b['CUSTO EM ESTOQUE'] - a['CUSTO EM ESTOQUE']);
 }
 
-/** Desenha o modo escolhido (chamado por ppDesenhar). Devolve true se ocupou a grade. */
+/** Desenha a sugestão escolhida abaixo da lista de produtos (chamado por ppDesenhar), com grade própria. */
 function psDesenhar(itens) {
   document.querySelectorAll('#ppAcoes button').forEach(b => b.classList.toggle('ativo', b.dataset.m === ps.modo));
   const caixa = document.getElementById('psPainel');
-  const barra = document.querySelector('#conteudoAbaParados .pp-barra-sit');
-  if (barra) barra.style.display = ps.modo ? 'none' : '';
+  const grade = document.getElementById('psGrade');
   if (!caixa) return false;
-  if (!ps.modo) { caixa.innerHTML = ''; caixa.style.display = 'none'; return false; }
+  if (!ps.modo) { caixa.innerHTML = ''; caixa.style.display = 'none'; if (grade) grade.innerHTML = ''; return false; }
   caixa.style.display = '';
   const compras = ps.modo === 'compras';
   const linhas = compras ? psLinhasCompras(itens) : psLinhasPromocao(itens);
@@ -111,9 +113,9 @@ function psDesenhar(itens) {
       ${iaLiberada_ ? `<button type="button" class="btn-comparar-lojas" id="psBtnIa" onclick="psAnalisarIA()" ${ps.carregando || !linhas.length ? 'disabled' : ''}>${ps.carregando ? '⏳ A IA está analisando…' : '🤖 Analisar com IA'}</button>` : '<small class="cm-nota">🤖 IA não liberada para você (Configuração do BI › IA).</small>'}
       <div id="psIaResultado">${psHtmlIA(ps.ia[ps.modo])}</div>
     </div>`;
-  ppGrade.op.nomeArquivo = compras ? 'sugestao_compras' : 'sugestao_promocao';
-  ppGrade.op.primeiras = compras ? ['PRIORIDADE', 'LOJA', 'LINHA', 'GRIFE', 'PRODUTO'] : ['LOJA', 'ACAO', 'DIAS PARADO', 'LINHA', 'GRIFE', 'PRODUTO'];
-  ppGrade.definir(linhas);
+  psGrade.op.nomeArquivo = compras ? 'sugestao_compras' : 'sugestao_promocao';
+  psGrade.op.primeiras = compras ? ['PRIORIDADE', 'LOJA', 'LINHA', 'GRIFE', 'PRODUTO'] : ['LOJA', 'ACAO', 'DIAS PARADO', 'LINHA', 'GRIFE', 'PRODUTO'];
+  psGrade.definir(linhas);
   ps.ultimas = linhas;
   return true;
 }

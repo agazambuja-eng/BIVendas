@@ -842,6 +842,26 @@ th.filtrada { color: #5ee7ff !important; }
 .ps-acoes button small { font-size: 11.5px; color: #8a93c9; font-weight: normal; }
 .ps-acoes button.ativo { border-color: #5ee7ff !important; background: rgba(94,231,255,.10) !important; box-shadow: 0 0 14px rgba(94,231,255,.18) !important; }
 .ps-painel { border: 1px solid rgba(120,140,255,.25); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+.ps-titulo-sec { margin: 18px 0 8px; font-size: 14px; color: #c9d1ff; border-top: 1px solid rgba(120,140,255,.18); padding-top: 14px; }
+#psGrade:not(:empty) { margin-bottom: 12px; }
+.pp-card-clica { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.pp-card-clica:hover { border-color: rgba(94,231,255,.5); }
+.pp-card-clica::after { content: 'mostrar na lista ▾'; display: block; margin-top: 4px; font-size: 10.5px; color: #6f78b0; }
+.pp-card-clica.destaque::after { content: '● na lista abaixo'; color: #5ee7ff; }
+.gx-tabela .gx-exp { width: 26px; padding: 4px 2px 4px 6px; }
+.gx-tri { background: none !important; box-shadow: none !important; border: 0 !important; min-width: 0 !important; color: #5ee7ff; cursor: pointer; font-size: 11px; padding: 2px 4px; line-height: 1; }
+.gx-tri:hover { color: #fff; }
+.gx-tabela tr.gx-aberta > td { background: rgba(94,231,255,.06); }
+.gx-tabela tr.gx-det > td { white-space: normal; background: rgba(10,14,40,.55); padding: 8px 10px 12px 30px; }
+.pp-det-tab { overflow-x: auto; }
+.pp-det-tab table { border-collapse: collapse; font-size: 11.5px; min-width: 60%; }
+.pp-det-tab th, .pp-det-tab td { padding: 4px 8px; border-bottom: 1px solid rgba(94,231,255,.07); white-space: nowrap; text-align: left; }
+.pp-det-tab th { color: #8a93c9; font-weight: 600; }
+.pp-det-tab .gx-num { text-align: right; }
+.pp-det-tempo { margin: 0 0 8px; font-size: 12.5px; line-height: 1.6; }
+.pp-det-fatos { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 8px; font-size: 12px; }
+.pp-det-fatos span { color: #8a93c9; margin-right: 6px; }
+.pp-det h5 { margin: 6px 0 4px; font-size: 12px; color: #c9d1ff; }
 .ps-topo { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
 .ps-topo small { display: block; color: #8a93c9; font-size: 11.5px; margin-top: 2px; }
 .ps-params { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 12.5px; }
