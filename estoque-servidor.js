@@ -22,7 +22,7 @@ const VALIDADE_CACHE_MS = 30 * 60 * 1000;      // 30 min
 const LIMITE_SAVWIN_MS = 15 * 60 * 1000;       // espera a SavWin até 15 min
 const INTERVALO_MIN_ATUALIZAR_MS = 2 * 60 * 1000; // "atualizar agora" no máximo a cada 2 min
 
-const INCLUIR_ZERADOS = String(process.env.ESTOQUE_INCLUIR_ZERADOS || 'S').toUpperCase() !== 'N';
+const INCLUIR_ZERADOS = String(process.env.ESTOQUE_INCLUIR_ZERADOS || 'N').toUpperCase() === 'S';   // Produtos parados agora usa o kardex
 const ZERADOS_DIAS = 730;   // zerados: só os comprados nos últimos 2 anos
 
 let cache = null;          // { quando, linhas, dic, campos }

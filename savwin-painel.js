@@ -468,6 +468,39 @@ function registrarRotasPainelSavwin(app, { exigirUsuario, restringirLojas, exigi
     } catch (err) { responderErro(res, err); }
   });
 
+  /**
+   * Produtos parados · kardex do SavWin (Relatórios de Estoque › Kardex sintético).
+   * Compras de DESDE até hoje nas lojas pedidas; o servidor resume por loja × produto.
+   * Pode levar ~1 min (ano inteiro): roda em segundo plano e responde 202 até ficar pronto.
+   */
+  app.post('/savwin/kardex', exigirUsuario('acessar_bi'), exigirAba('parados'), restringirLojas, async (req, res) => {
+    try {
+      const b = req.body || {};
+      const desde = dataBR(b.DESDE);
+      if (!desde) return res.status(400).json({ error: 'Informe a data da compra.' });
+      const codigos = [...new Set(String(b.LOJAS || '').split(/[,;\s]+/).map(codigoDaDescricao).filter(Boolean))].sort((x, y) => x - y);
+      if (!codigos.length) return res.status(400).json({ error: 'Escolha pelo menos uma loja.' });
+      const s0 = await obterSessao(req);
+      const chave = `${s0.identificador}|${codigos.join(',')}|${desde}`;
+      const job = jobsKardex.get(chave);
+      const valido = job && job.pronto && Date.now() - job.quando < 30 * 60 * 1000 && b.ATUALIZAR !== true;
+      if (valido) return enviarCompactado(req, res, job.pronto);
+      if (job && job.rodando) return res.status(202).json({ carregando: true, segundos: Math.round((Date.now() - job.inicio) / 1000) });
+      if (job && job.erro && Date.now() - job.quando < 60 * 1000 && b.ATUALIZAR !== true) {
+        jobsKardex.delete(chave);
+        return responderErro(res, job.erro);
+      }
+      const novo = { rodando: true, inicio: Date.now() };
+      if (jobsKardex.size > 100) jobsKardex.clear();
+      jobsKardex.set(chave, novo);
+      comSessao(req, s => consultarKardex(s, { codigos, desde }))
+        .then(r => { novo.pronto = { quando: new Date().toISOString(), desde, ...r }; })
+        .catch(err => { novo.erro = err; console.error('Kardex:', err.message); })
+        .finally(() => { novo.rodando = false; novo.quando = Date.now(); });
+      res.status(202).json({ carregando: true, segundos: 0 });
+    } catch (err) { responderErro(res, err); }
+  });
+
   /** Comissão (espelho do relatório do SavWin) para as lojas e o período do BI. */
   app.post('/savwin/comissao', exigirUsuario('acessar_bi'), exigirAba('comissao'), restringirLojas, async (req, res) => {
     try {
@@ -580,4 +613,66 @@ async function consultarComissao(s, { codigos, inicio, fim, opcoes }) {
   }));
 }
 
-module.exports = { registrarRotasPainelSavwin, consultarComissao, codigoDaDescricao, textoSimples, janela, numeroBR, cifrar, decifrar };
+// ------------------------------------------------------------------ kardex (produtos parados)
+const TELA_KARDEX = '/tela/FRMRELATORIOSESTOQUE';
+const jobsKardex = new Map();   // chave -> { rodando, inicio, pronto, erro, quando }
+const isoDeBR = d => { const m = String(d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+
+/**
+ * Kardex sintético do SavWin: uma linha por movimento (compra, venda, ajuste, devolução…)
+ * com o saldo depois do movimento. Resumimos por loja × produto, só os que tiveram
+ * COMPRA no período: quanto entrou, quanto vendeu depois da 1ª compra, saldo de hoje.
+ */
+async function consultarKardex(s, { codigos, desde }) {
+  const { porCodigo } = await listasComissao(s);   // mesmo ID de loja (FILID) da comissão
+  const ids = codigos.map(c => porCodigo.get(c)).filter(Boolean);
+  if (!ids.length) throw Object.assign(new Error('Suas lojas do BI não foram encontradas no SavWin.'), { http: 404 });
+  const hoje = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10).split('-').reverse().join('/');
+  const filtro = {
+    LINHASPROD: '', GRIFES: '', FORNCEDORES: '', FILIDLOJA: `|${ids.join('|')}|`,
+    DATAINICIO: desde, DATAFINAL: hoje, MATSEQUENCIAL: '', MATFANTASIA: '', MCBCODBARRAS: '',
+    PESQFANTASIA: '', TIPOPRODUTO: '|0|1|', TIPOPROD: '0'
+  };
+  const t0 = Date.now();
+  const lista = comoLista(await postarComSessao(s, 'api/Relatorios/RelatorioEstoque/RetornaRelKardexSintetico', filtro, TELA_KARDEX));
+  const segundos = Math.round((Date.now() - t0) / 1000);
+
+  const prods = new Map();
+  lista.slice().sort((a, b) => (Number(a.MVMID) || 0) - (Number(b.MVMID) || 0)).forEach(m => {
+    const loja = String(codigoDaDescricao(m.LOJA) || '');
+    const k = loja + '|' + String(m.MATID || '');
+    let p = prods.get(k);
+    if (!p) {
+      const partes = String(m.PRODUTO || '').replace(/\s+SALDO ANTERIOR:.*$/i, '').split(' - ').map(x => x.trim());
+      p = { loja, matid: String(m.MATID || ''), codigo: partes[0] || '', produto: partes[1] || '', grife: partes[2] || '', linha: partes[3] || '',
+        fornecedor: '', compra1: '', compraUlt: '', qtdComprada: 0, nCompras: 0, nota: '', custoCompra: 0,
+        estoqueAntes: null, vendida: 0, venda1: '', vendaUlt: '', ajustes: 0, saldo: 0, precoMedio: 0 };
+      prods.set(k, p);
+    }
+    const data = isoDeBR(m.MVMDATAMOV || m.MVNDATASERVER);
+    const ent = numeroBR(m.ENTRADAS), sai = numeroBR(m.SAIDAS);
+    const tipo = String(m.MOMDESCRICAO || '').toUpperCase(), desc = String(m.MVNDESCMOV || '').toUpperCase();
+    if (/COMPRA/.test(tipo)) {
+      if (!p.compra1) { p.compra1 = data; p.estoqueAntes = numeroBR(m.ESTOQUEANTERIOR); }
+      p.compraUlt = data; p.qtdComprada += ent; p.nCompras++;
+      p.nota = String(m.NUMNOTA || '').replace(/^0+/, '');
+      if (m.FORNECEDOR) p.fornecedor = String(m.FORNECEDOR).replace(/^\d+\s*-\s*/, '').trim();
+      if (ent) p.custoCompra = numeroBR(m.VALORENTRADAS) / ent;
+    } else if (p.compra1) {   // só conta o que veio depois da 1ª compra do período
+      if (/VENDA/.test(tipo) || /VENDA DE PRODUTO/.test(desc)) {
+        p.vendida += sai - ent;
+        if (sai > 0) { if (!p.venda1) p.venda1 = data; p.vendaUlt = data; }
+      } else if (/DEVOLUCAO|EXCLUIU PRODUTO|CANCELAMENTO/.test(desc)) {
+        p.vendida -= ent - sai;          // devolução / venda desfeita volta para o estoque
+      } else {
+        p.ajustes += ent - sai;          // inventário, transferência e outros
+      }
+    }
+    p.saldo = numeroBR(m.ESTOQUEATUAL);
+    if (m.PRECOMEDIO) p.precoMedio = numeroBR(m.PRECOMEDIO);
+  });
+  const linhas = [...prods.values()].filter(p => p.compra1).map(p => ({ ...p, vendida: Math.max(0, Math.round(p.vendida * 1000) / 1000) }));
+  return { movimentos: lista.length, segundos, lojas: codigos, linhas };
+}
+
+module.exports = { registrarRotasPainelSavwin, consultarComissao, consultarKardex, codigoDaDescricao, textoSimples, janela, numeroBR, cifrar, decifrar };

@@ -1,14 +1,17 @@
 /**
- * Aba 🧊 Produtos parados.
+ * Aba 🧊 Produtos parados · o que foi comprado no período: vendido × não vendido.
  *
- * Fonte: /consultaestoque (SavWin EstoqueAnaliticoGrid · estoque de HOJE por loja e produto,
- * com data da última venda e da última compra). O servidor guarda 30 min em cache.
+ * Fonte: kardex do SavWin (Relatórios de Estoque › Kardex sintético, rota /savwin/kardex),
+ * com a sessão SavWin do usuário. O servidor busca os movimentos de "Compra de" até hoje nas
+ * lojas do usuário e resume por loja × produto: quanto comprou no período, quanto vendeu
+ * depois da 1ª compra (devolução volta), saldo de hoje. Fica 30 min guardado no servidor.
  *
- * Parado = tem estoque hoje e NÃO vendeu desde a data escolhida (última venda antes dela
- * ou nunca vendeu). Opcional: só o que foi comprado antes da data (ignora o que chegou depois).
- * Duas visões na grade padrão: por loja × tipo × grife (resumo) e por produto.
+ *   vendeu tudo  = vendeu depois da compra e o saldo zerou
+ *   vendeu parte = vendeu depois da compra e ainda tem saldo
+ *   não vendeu   = nenhuma venda depois da compra
+ *   saiu sem venda = saldo zerou sem venda (ajuste/transferência)
  */
-const pp = { base: null, quando: '', carregando: false, visao: 'resumo', situacao: 'nao', lojasSel: null, lojasDaConsulta: '', pediu: false };
+const pp = { base: null, quando: '', carregando: false, visao: 'resumo', situacao: 'nao', lojasSel: null, lojasDaConsulta: '', pediu: false, desdeCarregado: '', info: null };
 const ppGrade = new GradeExcel('ppGrade', { nomeArquivo: 'produtos_parados', porPagina: 300 });
 
 const ppISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -26,19 +29,18 @@ function ppLojas() {
 }
 
 function ppDataPadrao() {
-  // padrão: compras de 90 a 30 dias atrás (tiveram pelo menos 1 mês para vender)
+  // padrão: compras dos últimos 90 dias até hoje (informe a data da compra em "Compra de")
   const de = document.getElementById('ppCompraDe'), ate = document.getElementById('ppCompraAte');
   const dias = n => { const d = new Date(); d.setDate(d.getDate() - n); return ppISO(d); };
   if (de && !de.value) de.value = dias(90);
-  if (ate && !ate.value) ate.value = dias(30);
+  if (ate && !ate.value) ate.value = dias(0);
 }
 
 // ------------------------------------------------------------ lojas (marcar / desmarcar)
 /** Lojas que o usuário pode ver (as do cadastro, já filtradas pelo acesso dele). */
 function ppLojasDoUsuario() {
   const l = (typeof lojasDisponiveis !== 'undefined' ? lojasDisponiveis : []).map(x => String(x.id).replace(/\D/g, '')).filter(Boolean);
-  const base = pp.base ? [...new Set(pp.base.map(r => r.loja))] : [];
-  return [...new Set([...l, ...base])].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  return [...new Set(l)].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
 }
 /** Começa com as lojas da consulta do BI (ou todas); refaz quando a consulta muda. */
 function ppSincronizarLojas() {
@@ -76,11 +78,7 @@ function ppMarcarLojas(marcar) { pp.lojasSel = new Set(marcar ? ppLojasDoUsuario
 function ppSoLoja(l) { pp.lojasSel = new Set([l]); ppDesenharLojas(); ppDesenhar(); ppFecharLojas(); }
 
 // ------------------------------------------------------------ carregar (em segundo plano)
-/**
- * Ao abrir a aba: o estoque de TODAS as lojas do usuário é buscado uma vez (a SavWin devolve
- * todas de qualquer jeito); marcar/desmarcar lojas só filtra a tela, na hora.
- * A busca roda por baixo: dá para usar as outras abas, e avisamos quando terminar.
- */
+/** Ao abrir a aba: busca o kardex desde a data "Compra de" (se mudou ou passou de 30 min). */
 function ppAoAbrir() {
   ppDataPadrao();
   ppSincronizarLojas();
@@ -88,7 +86,7 @@ function ppAoAbrir() {
   pp.pediu = true;
   if (pp.carregando) { ppStatusCarregando(); return; }
   const velho = pp.recebidoEm && Date.now() - pp.recebidoEm > 30 * 60 * 1000;
-  if (!pp.base || velho) ppCarregar(false); else ppDesenhar();
+  if (!pp.base || velho || pp.desdeCarregado !== ppDesde()) ppCarregar(false); else ppDesenhar();
 }
 /** Chamado pelo "Consultar" do BI: já começa a buscar por baixo, para estar pronto ao abrir a aba. */
 function ppAutoCarregar() {
@@ -96,6 +94,13 @@ function ppAutoCarregar() {
   ppSincronizarLojas();
   if (!pp.base && !pp.carregando) ppCarregar(false);
   else if (pp.base && ppEstaAberta()) { ppDesenharLojas(); ppDesenhar(); }
+}
+const ppDesde = () => (document.getElementById('ppCompraDe') || {}).value || '';
+/** Mudou a data "Compra de": busca de novo (espera 0,8 s para não buscar a cada tecla). */
+let ppTimerData = null;
+function ppMudouDesde() {
+  clearTimeout(ppTimerData);
+  ppTimerData = setTimeout(() => { if (ppDesde() && ppDesde() !== pp.desdeCarregado) ppCarregar(false); else ppDesenhar(); }, 800);
 }
 const ppEstaAberta = () => { const c = document.getElementById('conteudoAbaParados'); return !!(c && c.style.display !== 'none'); };
 function ppBadge(txt, titulo) {
@@ -105,8 +110,8 @@ function ppBadge(txt, titulo) {
 }
 let ppT0 = 0;
 function ppStatusCarregando() {
-  ppStatus(`⏳ Buscando o estoque de todas as lojas na SavWin… ${Math.round((Date.now() - ppT0) / 1000)} s
-    <small>Pode <b>continuar usando o BI</b> nas outras abas: a busca segue por baixo e avisamos quando terminar. A primeira vez leva alguns minutos; depois fica guardado por 30 min.</small>`);
+  ppStatus(`⏳ Buscando no kardex do SavWin as compras desde ${ppBR(ppDesde())} e o que vendeu depois… ${Math.round((Date.now() - ppT0) / 1000)} s
+    <small>Pode <b>continuar usando o BI</b> nas outras abas: a busca segue por baixo e avisamos quando terminar. Um ano inteiro leva cerca de 1 minuto; depois fica guardado por 30 min.</small>`);
 }
 function ppAviso(html, botao) {
   document.getElementById('ppAvisoPronto')?.remove();
@@ -121,38 +126,49 @@ function ppAviso(html, botao) {
 
 async function ppCarregar(atualizar) {
   if (pp.carregando) return;
+  const desde = ppDesde();
+  const lojas = ppLojasDoUsuario();
+  if (!desde) return ppStatus('Informe a data em "Compra de".');
+  if (!lojas.length) return ppStatus('⚠️ Nenhuma loja liberada para o seu usuário.');
   pp.carregando = true;
   if (atualizar === true) pp.pediu = true;
   const bt = document.getElementById('ppBtnAtualizar');
   if (bt) { bt.disabled = true; bt.textContent = '⏳ Buscando…'; }
   ppT0 = Date.now();
-  ppBadge('⏳', 'Buscando o estoque na SavWin…');
+  ppBadge('⏳', 'Buscando o kardex no SavWin…');
   const timer = setInterval(ppStatusCarregando, 1000);
   ppStatusCarregando();
   try {
     let forcar = atualizar === true, corpo;
-    const limite = Date.now() + 20 * 60 * 1000;
+    const limite = Date.now() + 15 * 60 * 1000;
     while (true) {
-      const resp = await fetchAutenticado('/consultaestoque', {
+      const resp = await fetchAutenticado('/savwin/kardex', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ LOJAS: '', ATUALIZAR: forcar, ORIGEM: 'parados' })   // todas as lojas liberadas ao usuário
+        body: JSON.stringify({ LOJAS: lojas.join(','), DESDE: desde, ATUALIZAR: forcar })
       });
       forcar = false;
       corpo = await resp.json().catch(() => ({}));
       if (resp.status === 202) {
-        if (Date.now() > limite) throw new Error('A SavWin passou de 20 minutos sem responder. Tente de novo mais tarde.');
-        await new Promise(r => setTimeout(r, 4000));
+        if (Date.now() > limite) throw new Error('O kardex do SavWin passou de 15 minutos sem responder. Tente um período menor.');
+        await new Promise(r => setTimeout(r, 3000));
         continue;
       }
-      if (!resp.ok) throw new Error(corpo.error || `Erro ${resp.status} ao buscar o estoque`);
+      if (resp.status === 409) {
+        throw new Error((corpo.error || 'O BI não está conectado ao SavWin.') + ' Configure em 👤 seu menu › 🔌 Conexão SavWin (o kardex usa o seu acesso ao SavWin).');
+      }
+      if (!resp.ok) throw new Error(corpo.error || `Erro ${resp.status} ao buscar o kardex`);
       break;
     }
-    ppAplicarResposta(corpo);
+    pp.base = (corpo.linhas || []).map(r => ({ ...r, loja: String(r.loja) }));
+    pp.info = { movimentos: corpo.movimentos, segundos: corpo.segundos };
+    pp.quando = corpo.quando || '';
+    pp.recebidoEm = Date.now();
+    pp.desdeCarregado = desde;
     ppSincronizarLojas();
     ppDesenharLojas();
-    ppMontarTipos();
+    ppMontarLinhas();
     ppDesenhar();
-    ppStatus(ppAvisoZerados());
+    ppStatus('');
     ppBadge('');
     if (pp.pediu && !ppEstaAberta()) ppAviso(`🧊 <b>Produtos parados</b> prontos: ${ppN(ppComprados().filter(r => r.sit === 'nao').length)} não vendidos desde a compra.`, 'Ver');
   } catch (e) {
@@ -162,50 +178,8 @@ async function ppCarregar(atualizar) {
   } finally {
     clearInterval(timer);
     pp.carregando = false;
-    if (bt) { bt.disabled = false; bt.textContent = '🔄 Atualizar estoque'; }
+    if (bt) { bt.disabled = false; bt.textContent = '🔄 Atualizar'; }
   }
-}
-
-/** Converte a resposta compacta do servidor e acompanha os zerados (vendeu tudo). */
-function ppAplicarResposta(corpo) {
-    const c = {}; (corpo.colunas || []).forEach((n, i) => { c[n] = i; });
-    const dic = corpo.dic || {};
-    pp.base = (corpo.linhas || []).map(l => ({
-      loja: String(l[c.loja]), seq: String(l[c.seq] || ''), matid: String(l[c.matid] || ''),
-      produto: (dic.produto || [])[l[c.produto]] || '', fornecedor: (dic.fornecedor || [])[l[c.fornecedor]] || '',
-      tipo: (dic.tipo || [])[l[c.tipo]] || '', grife: (dic.grife || [])[l[c.grife]] || '',
-      estoque: Number(l[c.estoque]) || 0, custoUnit: Number(l[c.custoUnit]) || 0, custo: Number(l[c.custoTotal]) || 0,
-      ultVenda: l[c.ultVenda] || '', ultCompra: l[c.ultCompra] || ''
-    }));
-    pp.quando = corpo.quando || '';
-    pp.recebidoEm = Date.now();
-    pp.zerados = corpo.zerados || null;
-    clearTimeout(pp.timerZerados);
-    if (pp.zerados && pp.zerados.estado === 'buscando') pp.timerZerados = setTimeout(ppRecarregarZerados, 30000);
-}
-
-/** Enquanto o servidor busca os zerados loja por loja, pega de novo a cada 30 s (sem tela de espera). */
-async function ppRecarregarZerados() {
-  if (pp.carregando) return;
-  try {
-    const resp = await fetchAutenticado('/consultaestoque', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ LOJAS: '', ATUALIZAR: false, ORIGEM: 'parados' })
-    });
-    if (resp.status !== 200) { pp.timerZerados = setTimeout(ppRecarregarZerados, 30000); return; }
-    ppAplicarResposta(await resp.json());
-    ppSincronizarLojas(); ppMontarTipos(); ppDesenhar();
-  } catch (e) { pp.timerZerados = setTimeout(ppRecarregarZerados, 60000); }
-}
-
-/** Aviso do andamento dos zerados, embaixo dos filtros. */
-function ppAvisoZerados() {
-  const z = pp.zerados;
-  if (!z || z.estado === 'ok') return '';
-  if (z.estado === 'buscando') return `⏳ Buscando também os produtos que <b>venderam tudo</b> (estoque zerado), loja por loja: ${z.feitas || 0} de ${z.lojas || '?'}. Até terminar, "vendeu tudo" fica de fora; a tela se atualiza sozinha.`;
-  if (z.estado === 'erro') return `⚠️ Não foi possível trazer os produtos que <b>venderam tudo</b> (estoque zerado): ${escHTML(z.mensagem || '')}. O restante está certo; "vendeu tudo" fica de fora.`;
-  if (z.estado === 'desligado') return 'ℹ️ A busca de produtos com estoque zerado está desligada (ESTOQUE_INCLUIR_ZERADOS=N): "vendeu tudo" não aparece.';
-  return '';
 }
 
 function ppNomeLoja(id) {
@@ -214,102 +188,93 @@ function ppNomeLoja(id) {
   return nome ? `${id} · ${nome}` : `Loja ${id}`;
 }
 
-function ppMontarTipos() {
+function ppMontarLinhas() {
   const sel = document.getElementById('ppTipo');
   if (!sel || !pp.base) return;
   const atual = sel.value;
-  const tipos = [...new Set(pp.base.map(r => r.tipo || '(sem tipo)'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  sel.innerHTML = '<option value="">Todos os tipos</option>' + tipos.map(t => `<option value="${escHTML(t)}">${escHTML(t)}</option>`).join('');
-  if (tipos.includes(atual)) sel.value = atual;
+  const linhas = [...new Set(pp.base.map(r => r.linha || '(sem linha)'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  sel.innerHTML = '<option value="">Todas as linhas</option>' + linhas.map(t => `<option value="${escHTML(t)}">${escHTML(t)}</option>`).join('');
+  if (linhas.includes(atual)) sel.value = atual;
 }
 
-/**
- * Situação de cada produto em relação à própria última compra:
- *   vendeu tudo  = vendeu depois da compra e o estoque zerou
- *   vendeu parte = vendeu depois da compra e ainda tem estoque
- *   não vendeu   = nenhuma venda desde a compra (tem estoque)
- *   saiu sem venda = estoque zerou sem venda depois da compra (transferência/ajuste)
- */
 function ppClassificar(r) {
-  const vendeu = !!(r.ultVenda && r.ultCompra && r.ultVenda >= r.ultCompra);
-  if (vendeu) return r.estoque > 0 ? { sit: 'vendidos', rotulo: 'vendeu parte' } : { sit: 'vendidos', rotulo: 'vendeu tudo' };
-  return r.estoque > 0 ? { sit: 'nao', rotulo: 'não vendeu' } : { sit: 'saiu', rotulo: 'saiu sem venda' };
+  if (r.vendida > 0) return r.saldo > 0 ? { sit: 'vendidos', rotulo: 'vendeu parte' } : { sit: 'vendidos', rotulo: 'vendeu tudo' };
+  return r.saldo > 0 ? { sit: 'nao', rotulo: 'não vendeu' } : { sit: 'saiu', rotulo: 'saiu sem venda' };
 }
 
-/** Produtos com última compra no período, nas lojas e tipo escolhidos, já classificados. */
+/** Produtos com compra no período, nas lojas e linha escolhidas, já classificados. */
 function ppComprados() {
-  const de = (document.getElementById('ppCompraDe') || {}).value || '';
+  const de = ppDesde();
   const ate = (document.getElementById('ppCompraAte') || {}).value || '';
-  const tipo = (document.getElementById('ppTipo') || {}).value || '';
+  const linha = (document.getElementById('ppTipo') || {}).value || '';
   const lojas = pp.lojasSel;
   return (pp.base || []).filter(r =>
-    r.ultCompra && (!de || r.ultCompra >= de) && (!ate || r.ultCompra <= ate) &&
+    r.compra1 && (!de || r.compra1 >= de) && (!ate || r.compra1 <= ate) &&
     (!lojas || lojas.has(r.loja)) &&
-    (!tipo || (r.tipo || '(sem tipo)') === tipo)
-  ).map(r => ({ ...r, ...ppClassificar(r) }));
+    (!linha || (r.linha || '(sem linha)') === linha)
+  ).map(r => ({ ...r, ...ppClassificar(r), custoParado: Math.max(0, r.saldo) * (r.precoMedio || r.custoCompra || 0) }));
 }
 
 const ppDiasEntre = (a, b) => (a && b) ? Math.max(0, Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5)) : '';
 
 function ppDesenhar() {
   if (!pp.base) return;
-  const de = (document.getElementById('ppCompraDe') || {}).value || '';
+  const de = ppDesde();
   const ate = (document.getElementById('ppCompraAte') || {}).value || '';
   const todos = ppComprados();
   const vend = todos.filter(r => r.sit === 'vendidos'), nao = todos.filter(r => r.sit === 'nao'), saiu = todos.filter(r => r.sit === 'saiu');
   const tudo = vend.filter(r => r.rotulo === 'vendeu tudo').length;
   const base = vend.length + nao.length;
   const pctV = base ? (vend.length / base * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—';
-  const custoNao = nao.reduce((t, r) => t + r.custo, 0);
-  const semCusto = nao.filter(r => !r.custoUnit).reduce((t, r) => t + r.estoque, 0);
+  const comprado = todos.reduce((t, r) => t + r.qtdComprada, 0), vendido = todos.reduce((t, r) => t + r.vendida, 0);
+  const custoNao = todos.reduce((t, r) => t + (r.sit === 'vendidos' || r.sit === 'nao' ? r.custoParado : 0), 0);
   const quando = pp.quando ? new Date(pp.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-  document.getElementById('ppInfo').textContent = `compras de ${ppBR(de) || '…'} a ${ppBR(ate) || 'hoje'} · estoque de hoje${quando ? ' · atualizado ' + quando : ''}`;
-  if (!pp.carregando) ppStatus(ppAvisoZerados());
+  document.getElementById('ppInfo').textContent = `compras de ${ppBR(de) || '…'} a ${ppBR(ate) || 'hoje'} · kardex${quando ? ' de ' + quando : ''}${pp.info ? ` · ${ppN(pp.info.movimentos)} movimentos` : ''}`;
   document.getElementById('ppCards').innerHTML = [
-    ['Comprados no período', ppN(todos.length), `produtos em ${new Set(todos.map(r => r.loja)).size} loja(s)`, ''],
-    ['✅ Vendidos', ppN(vend.length), `${pctV} dos comprados · ${ppN(tudo)} venderam tudo · ${ppN(vend.length - tudo)} parte`, 'destaque'],
-    ['⛔ Não vendidos', ppN(nao.length), `${ppN(nao.reduce((t, r) => t + r.estoque, 0))} peças paradas desde a compra`, ''],
-    ['Custo parado', ppR(custoNao), 'dos não vendidos (estoque de hoje × custo)', ''],
-    ...(saiu.length ? [['Saiu sem venda', ppN(saiu.length), 'estoque zerou sem venda depois da compra (transferência/ajuste)', '']] : []),
-    ['Sem custo no SavWin', ppN(semCusto), 'peças não vendidas sem custo: o custo parado fica menor', semCusto ? 'cmv-atencao' : '']
+    ['Comprados no período', ppN(todos.length), `produtos · ${ppN(comprado)} peças em ${new Set(todos.map(r => r.loja)).size} loja(s)`, ''],
+    ['✅ Vendidos', ppN(vend.length), `${pctV} dos produtos · ${ppN(tudo)} venderam tudo · ${ppN(vend.length - tudo)} parte · ${ppN(vendido)} peças vendidas`, 'destaque'],
+    ['⛔ Não vendidos', ppN(nao.length), `${ppN(nao.reduce((t, r) => t + r.saldo, 0))} peças sem nenhuma venda desde a compra`, ''],
+    ['Custo em estoque', ppR(custoNao), 'saldo de hoje × custo médio (não vendidos + vendeu parte)', ''],
+    ...(saiu.length ? [['Saiu sem venda', ppN(saiu.length), 'saldo zerou sem venda (ajuste/transferência)', '']] : [])
   ].map(([t, v, s, cl]) => `<div class="cm-card ${cl}"><span>${t}</span><b>${v}</b><small>${s}</small></div>`).join('');
 
   const lista = pp.situacao === 'todos' ? todos : pp.situacao === 'vendidos' ? vend : nao;
   const nomeSit = { nao: 'nao_vendidos', vendidos: 'vendidos', todos: 'todos' }[pp.situacao];
   if (pp.visao === 'produto') {
     ppGrade.op.nomeArquivo = 'compras_' + nomeSit;
-    ppGrade.op.primeiras = ['LOJA', 'SITUACAO', 'TIPO', 'GRIFE', 'PRODUTO'];
+    ppGrade.op.primeiras = ['LOJA', 'SITUACAO', 'LINHA', 'GRIFE', 'PRODUTO'];
     ppGrade.definir(lista.map(r => ({
-      LOJA: r.loja, SITUACAO: r.rotulo, TIPO: r.tipo, GRIFE: r.grife, FORNECEDOR: r.fornecedor, PRODUTO: r.produto, SEQUENCIAL: r.seq,
-      'DATA COMPRA': ppBR(r.ultCompra), 'ULTIMA VENDA': ppBR(r.ultVenda),
-      'DIAS ATE VENDER': r.sit === 'vendidos' ? ppDiasEntre(r.ultCompra, r.ultVenda) : '',
-      'DIAS SEM VENDER': r.sit === 'nao' ? ppDias(r.ultCompra) ?? '' : '',
-      'QTDE ESTOQUE': r.estoque, 'CUSTO MEDIO UNIT': r.custoUnit, 'CUSTO TOTAL': r.custo
-    })).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['CUSTO TOTAL'] - a['CUSTO TOTAL']));
+      LOJA: r.loja, SITUACAO: r.rotulo, LINHA: r.linha, GRIFE: r.grife, PRODUTO: r.produto, CODIGO: r.codigo, FORNECEDOR: r.fornecedor,
+      'DATA COMPRA': ppBR(r.compra1), 'QTDE COMPRADA': r.qtdComprada, 'QTDE VENDIDA': r.vendida, 'QTDE SALDO HOJE': r.saldo,
+      '1A VENDA': ppBR(r.venda1), 'ULTIMA VENDA': ppBR(r.vendaUlt),
+      'DIAS ATE 1A VENDA': r.venda1 ? ppDiasEntre(r.compra1, r.venda1) : '',
+      'DIAS SEM VENDER': r.sit === 'nao' ? ppDias(r.compra1) ?? '' : (r.vendaUlt && r.saldo > 0 ? ppDias(r.vendaUlt) ?? '' : ''),
+      'CUSTO COMPRA UNIT': Math.round((r.custoCompra || 0) * 100) / 100, 'CUSTO EM ESTOQUE': Math.round(r.custoParado * 100) / 100,
+      NOTA: r.nota, 'QTDE COMPRAS NO PERIODO': r.nCompras
+    })).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['CUSTO EM ESTOQUE'] - a['CUSTO EM ESTOQUE']));
   } else {
-    // o resumo conta TODOS os comprados da grife (para o % vendidos fazer sentido);
-    // o botão Vendidos / Não vendidos escolhe quais grifes aparecem
+    // o resumo conta TODOS os comprados da grife (o % vendidos faz sentido); o botão escolhe quais aparecem
     const g = new Map();
     todos.forEach(r => {
-      const k = [r.loja, r.tipo, r.grife].join('|');
-      const x = g.get(k) || { LOJA: r.loja, TIPO: r.tipo || '—', GRIFE: r.grife || '—', _prod: 0, _vend: 0, _tudo: 0, _nao: 0, _pecas: 0, _custoNao: 0, _diasV: [], _diasN: [] };
-      x._prod++;
-      if (r.sit === 'vendidos') { x._vend++; if (r.rotulo === 'vendeu tudo') x._tudo++; x._diasV.push(ppDiasEntre(r.ultCompra, r.ultVenda)); }
-      if (r.sit === 'nao') { x._nao++; x._custoNao += r.custo; x._diasN.push(ppDias(r.ultCompra)); }
-      x._pecas += r.estoque;
+      const k = [r.loja, r.linha, r.grife].join('|');
+      const x = g.get(k) || { LOJA: r.loja, LINHA: r.linha || '—', GRIFE: r.grife || '—', _prod: 0, _vend: 0, _tudo: 0, _nao: 0, _comp: 0, _vendQ: 0, _saldo: 0, _custo: 0, _dias: [] };
+      x._prod++; x._comp += r.qtdComprada; x._vendQ += r.vendida; x._saldo += Math.max(0, r.saldo);
+      if (r.sit === 'vendidos') { x._vend++; if (r.rotulo === 'vendeu tudo') x._tudo++; if (r.venda1) x._dias.push(ppDiasEntre(r.compra1, r.venda1)); }
+      if (r.sit === 'nao') x._nao++;
+      if (r.sit === 'vendidos' || r.sit === 'nao') x._custo += r.custoParado;
       g.set(k, x);
     });
     const media = l => l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : '';
-    ppGrade.op.nomeArquivo = 'compras_resumo_' + nomeSit;
-    ppGrade.op.primeiras = ['LOJA', 'TIPO', 'GRIFE'];
     const mostrar = x => pp.situacao === 'todos' || (pp.situacao === 'vendidos' ? x._vend > 0 : x._nao > 0);
+    ppGrade.op.nomeArquivo = 'compras_resumo_' + nomeSit;
+    ppGrade.op.primeiras = ['LOJA', 'LINHA', 'GRIFE'];
     ppGrade.definir([...g.values()].filter(mostrar).map(x => ({
-      LOJA: x.LOJA, TIPO: x.TIPO, GRIFE: x.GRIFE, 'QTDE PRODUTOS': x._prod,
+      LOJA: x.LOJA, LINHA: x.LINHA, GRIFE: x.GRIFE, 'QTDE PRODUTOS': x._prod,
       'QTDE VENDIDOS': x._vend, 'QTDE VENDEU TUDO': x._tudo, 'QTDE NAO VENDIDOS': x._nao,
       '% VENDIDOS': (x._vend + x._nao) ? Math.round(x._vend / (x._vend + x._nao) * 1000) / 10 : '',
-      'MEDIA DIAS ATE VENDER': media(x._diasV), 'MEDIA DIAS SEM VENDER': media(x._diasN),
-      'QTDE PECAS EM ESTOQUE': Math.round(x._pecas * 1000) / 1000, 'CUSTO PARADO': Math.round(x._custoNao * 100) / 100
-    })).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['CUSTO PARADO'] - a['CUSTO PARADO']));
+      'QTDE PECAS COMPRADAS': x._comp, 'QTDE PECAS VENDIDAS': x._vendQ, 'QTDE SALDO HOJE': x._saldo,
+      'MEDIA DIAS ATE 1A VENDA': media(x._dias), 'CUSTO EM ESTOQUE': Math.round(x._custo * 100) / 100
+    })).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['CUSTO EM ESTOQUE'] - a['CUSTO EM ESTOQUE']));
   }
   document.querySelectorAll('#ppVisao button').forEach(b => b.classList.toggle('ativo', b.dataset.v === pp.visao));
   document.querySelectorAll('#ppSituacao button').forEach(b => b.classList.toggle('ativo', b.dataset.s === pp.situacao));

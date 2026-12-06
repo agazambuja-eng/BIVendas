@@ -21,6 +21,7 @@ const ROTAS = [
   [/^\/savwin\/estoque\/detalhe$/, 'estoque_detalhe', 'Detalhe de estoque'],
   [/^\/savwin\/precos$/, 'savwin_precos', 'Preços SavWin'],
   [/^\/savwin\/comissao$/, 'consulta_comissao', 'Consultou comissão'],
+  [/^\/savwin\/kardex$/, 'consulta_kardex', 'Produtos parados (kardex)'],
   [/^\/savwin\/conectar$/, 'savwin_conectar', 'Conectou o próprio SavWin'],
   [/^\/savwin\/desconectar$/, 'savwin_desconectar', 'Desconectou o próprio SavWin'],
   [/^\/savwin\/minha-conexao$/, 'savwin_minha_conexao', 'Alterou a própria conexão SavWin'],
