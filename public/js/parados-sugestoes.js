@@ -13,7 +13,8 @@
  * "Analisar com IA" manda os itens mais importantes para /ia/parados.
  */
 const ps = { modo: null, ia: {}, carregando: false, cobertura: 2, faixas: [[60, 10], [120, 20], [180, 30]] };
-const psGrade = new GradeExcel('psGrade', { nomeArquivo: 'sugestao', porPagina: 300 });
+const psGrade = new GradeExcel('psGrade', { nomeArquivo: 'sugestao', porPagina: 300,
+  extra: { PRODUTO: l => typeof ppIcones === 'function' ? ppIcones(l.PRODUTO, l.GRIFE, l['CUSTO UNIT ULTIMA COMPRA'] || (l['QTDE SALDO HOJE'] ? l['CUSTO EM ESTOQUE'] / l['QTDE SALDO HOJE'] : 0)) : '' } });
 const psDias = (a, b) => (a ? Math.max(0, Math.round(((b ? new Date(b + 'T12:00:00') : new Date()) - new Date(a + 'T12:00:00')) / 864e5)) : 0);
 const psN1 = v => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
