@@ -1,10 +1,12 @@
 /**
  * Estoque encalhado · rota /consultaestoque
  *
- * Fonte: SavWin  POST api/Relatorios/EstoqueAnaliticoGrid  {"MOSTRAESTOQUEZERO":"S"}
- * Com estoque zerado vêm também os itens que já venderam tudo (aba Produtos parados ·
- * vendidos × não vendidos desde a compra). Desses, guardamos só os comprados nos últimos
- * 2 anos. Para voltar a só itens com estoque: variável ESTOQUE_INCLUIR_ZERADOS=N no Render.
+ * Fonte: SavWin  POST api/Relatorios/EstoqueAnaliticoGrid  {"MOSTRAESTOQUEZERO":"N"} (todas as lojas)
+ * Depois, em segundo plano, os itens com estoque ZERADO (os que venderam tudo), que a
+ * SavWin só entrega com filtro de loja: uma chamada por loja com MOSTRAESTOQUEZERO "S".
+ * O nome do filtro de loja é descoberto na 1ª loja (tenta os usados nas outras APIs da
+ * SavWin) e guardado. Dos zerados ficam só os comprados nos últimos 2 anos.
+ * Para não buscar os zerados: variável ESTOQUE_INCLUIR_ZERADOS=N no Render.
  * A API devolve o estoque de TODAS as lojas (não recebe filtro de loja), então:
  *  - guardamos o resultado em cache por alguns minutos (a consulta é pesada);
  *  - cada usuário recebe só as lojas que pode ver (middleware restringirLojas);
@@ -82,8 +84,8 @@ function listaDaResposta(dados) {
   return [];
 }
 
-/** Converte a lista da SavWin no formato compacto. */
-function compactar(lista) {
+/** Converte a lista da SavWin no formato compacto. Com `base`, acrescenta nela só os zerados. */
+function compactar(lista, base) {
   const amostra = lista.find(x => x && typeof x === 'object') || {};
   const campo = pegador(amostra);
   const k = {
@@ -101,8 +103,9 @@ function compactar(lista) {
     ultCompra: campo('DATAULTIMACOMPRA')
   };
 
-  const dic = { produto: [], fornecedor: [], tipo: [], grife: [] };
-  const idx = { produto: new Map(), fornecedor: new Map(), tipo: new Map(), grife: new Map() };
+  const soZerados = !!base;
+  const dic = base ? base.dic : { produto: [], fornecedor: [], tipo: [], grife: [] };
+  const idx = base ? base.idx : { produto: new Map(), fornecedor: new Map(), tipo: new Map(), grife: new Map() };
   const indice = (nome, valor) => {
     const s = String(valor ?? '').trim();
     let i = idx[nome].get(s);
@@ -110,11 +113,13 @@ function compactar(lista) {
     return i;
   };
 
-  const linhas = [];
+  const linhas = base ? base.linhas : [];
+  let novos = 0;
   const limiteZerado = new Date(Date.now() - ZERADOS_DIAS * 864e5).toISOString().slice(0, 10);
   for (const it of lista) {
     if (!it || typeof it !== 'object') continue;
     const estoque = numero(k.estoque && it[k.estoque]);
+    if (soZerados && estoque) continue;          // com estoque já veio na busca principal
     if (!estoque) {
       // zerado: só interessa se foi comprado (recentemente) — é o "vendeu tudo"
       const compra = dataISO(k.ultCompra && it[k.ultCompra]);
@@ -137,8 +142,9 @@ function compactar(lista) {
       dataISO(k.ultCompra && it[k.ultCompra]),
       indice('grife', k.grife && it[k.grife])
     ]);
+    novos++;
   }
-  return { linhas, dic, campos: Object.keys(amostra), camposUsados: k };
+  return { linhas, dic, idx, novos, campos: Object.keys(amostra), camposUsados: k };
 }
 
 /** Explica em português o erro de rede da SavWin. */
@@ -189,7 +195,7 @@ async function buscarNaSavwin(headers) {
   const inicio = Date.now();
   let resposta;
   try {
-    resposta = await postarJSON(URL_ESTOQUE, { MOSTRAESTOQUEZERO: INCLUIR_ZERADOS ? 'S' : 'N' }, headers, LIMITE_SAVWIN_MS);
+    resposta = await postarJSON(URL_ESTOQUE, { MOSTRAESTOQUEZERO: 'N' }, headers, LIMITE_SAVWIN_MS);
   } catch (err) {
     const seg = Math.round((Date.now() - inicio) / 1000);
     throw new Error(err.http ? `${err.message} (após ${seg} s)` : explicarErroRede(err, seg));
@@ -197,9 +203,62 @@ async function buscarNaSavwin(headers) {
   const lista = listaDaResposta(resposta);
   resposta = null;
   const base = { quando: Date.now(), ...compactar(lista) };
-  console.log(`Estoque SavWin: ${lista.length} itens recebidos, ${base.linhas.length} guardados (com estoque + zerados comprados em 2 anos), ` +
+  base.zerados = INCLUIR_ZERADOS ? { estado: 'buscando', lojas: 0, feitas: 0 } : { estado: 'desligado' };
+  console.log(`Estoque SavWin: ${lista.length} itens recebidos, ${base.linhas.length} com estoque, ` +
     `${Math.round((Date.now() - inicio) / 1000)} s, memória ${Math.round(process.memoryUsage().rss / 1048576)} MB`);
   return base;
+}
+
+// ------------------------------------------------------------ zerados (vendeu tudo), loja por loja
+// filtro de loja: nomes usados nas outras APIs da SavWin; o que funcionar fica guardado
+const CANDIDATOS_LOJA = [
+  ['FILID', c => c], ['FILID', c => `|${c}|`], ['FILIDLOJA', c => `|${c}|`], ['FILIDLOJA', c => c],
+  ['LOJA', c => c], ['CODIGOLOJA', c => c], ['LOJAS', c => c], ['IDLOJA', c => c], ['FILIAL', c => c]
+];
+let filtroLojaZerados = null;   // índice em CANDIDATOS_LOJA que a SavWin aceitou
+
+async function zeradosDaLoja(loja, headers) {
+  const ordem = filtroLojaZerados !== null ? [filtroLojaZerados] : CANDIDATOS_LOJA.map((_, i) => i);
+  let ultimo = null;
+  for (const i of ordem) {
+    const [nome, formato] = CANDIDATOS_LOJA[i];
+    try {
+      const lista = listaDaResposta(await postarJSON(URL_ESTOQUE, { MOSTRAESTOQUEZERO: 'S', [nome]: formato(loja) }, headers, LIMITE_SAVWIN_MS));
+      // aceito de verdade = trouxe itens desta loja (filtro ignorado ou formato errado não conta)
+      const k = pegador(lista.find(x => x && typeof x === 'object') || {})('LOJA', 'CODIGOLOJA', 'LOJANOME');
+      const daLoja = k ? lista.some(it => codigoLoja(it[k]) === loja) : lista.length > 0;
+      if (daLoja || filtroLojaZerados !== null) {
+        if (filtroLojaZerados === null) console.log(`Estoque zerado: filtro de loja aceito pela SavWin = ${nome} (${formato(loja)})`);
+        filtroLojaZerados = i;
+        return lista;
+      }
+      ultimo = new Error(`${nome} não trouxe itens da loja ${loja}`);
+    } catch (err) {
+      ultimo = err;
+      if (filtroLojaZerados !== null || !(err.http && /\b400\b/.test(err.message))) throw err;
+    }
+  }
+  throw new Error(`a SavWin não aceitou nenhum filtro de loja para estoque zerado (${ultimo ? ultimo.message : '?'})`);
+}
+
+/** Depois da busca principal: acrescenta os zerados no cache, uma loja por vez. */
+async function buscarZerados(base, headers) {
+  const lojas = [...new Set(base.linhas.map(l => l[0]))].filter(Boolean);
+  base.zerados = { estado: 'buscando', lojas: lojas.length, feitas: 0, itens: 0 };
+  const inicio = Date.now();
+  try {
+    for (const loja of lojas) {
+      const lista = await zeradosDaLoja(loja, headers);
+      base.zerados.itens += compactar(lista, base).novos;
+      base.zerados.feitas++;
+    }
+    base.zerados.estado = 'ok';
+    console.log(`Estoque zerado: ${base.zerados.itens} itens (comprados em 2 anos) de ${lojas.length} lojas, ${Math.round((Date.now() - inicio) / 1000)} s`);
+  } catch (err) {
+    base.zerados.estado = 'erro';
+    base.zerados.mensagem = err.message;
+    console.error('Estoque zerado:', err.message);
+  }
 }
 
 /**
@@ -221,7 +280,7 @@ function situacaoEstoque(headers, forcar) {
   buscando = {
     inicio,
     promessa: buscarNaSavwin(headers)
-      .then(r => { cache = r; })
+      .then(r => { cache = r; if (INCLUIR_ZERADOS) buscarZerados(r, headers); })
       .catch(err => {
         console.error('Erro ao buscar estoque na SavWin:', err.message);
         ultimoErro = { mensagem: err.message, quando: Date.now() };
@@ -254,7 +313,8 @@ function registrarRotaEstoque(app, { exigirUsuario, restringirLojas, headersSavw
         colunas: ['loja', 'matid', 'seq', 'produto', 'fornecedor', 'tipo', 'estoque', 'custoUnit', 'custoTotal', 'ultVenda', 'ultCompra', 'grife'],
         dic: base.dic,
         linhas,
-        camposApi: base.campos
+        camposApi: base.campos,
+        zerados: base.zerados ? { estado: base.zerados.estado, lojas: base.zerados.lojas, feitas: base.zerados.feitas, mensagem: base.zerados.mensagem } : null
       });
     } catch (err) {
       console.error('Erro no servidor (/consultaestoque):', err.message);
