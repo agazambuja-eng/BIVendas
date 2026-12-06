@@ -47,7 +47,7 @@ function modelosGemini() {
  *   relatorios: { precos: { ativo, regiao, instrucoes }, encalhados: { ... }, compras: { ativo, instrucoes } }
  * }  — as CHAVES da API continuam só nas variáveis do Render.
  */
-const RELATORIOS_IA = { precos: 'Preço na web', encalhados: 'Análise de encalhados', compras: 'Compras (CMV)' };
+const RELATORIOS_IA = { precos: 'Preço na web', encalhados: 'Análise de encalhados', compras: 'Compras (CMV)', parados: 'Produtos parados (compras e promoção)' };
 let lerSupabase = null;
 let cacheIA = { quando: 0, valor: {} };
 async function configIA() {
@@ -387,6 +387,41 @@ DADOS:
 ${JSON.stringify(resumo)}`;
 }
 
+/**
+ * Aba Produtos parados (kardex): sugestão de recompra ou de promoção/transferência.
+ * O BI manda os itens já calculados (giro, saldo, dias parado, sugestão por regra);
+ * a IA prioriza, ajusta e explica. Sem pesquisa na web.
+ */
+function montarPedidoParados(tipo, resumo) {
+  const comum = `Você é um especialista em compras e gestão de estoque de uma rede de óticas no Brasil (armações de grau e solares).
+Use SOMENTE os dados abaixo (JSON). Cada item é um produto numa loja, comprado no período, com: qtde comprada, vendida depois da compra, saldo hoje, dias até a 1ª venda, dias parado, custo e a sugestão calculada pela regra do BI. "outrasLojas" diz se o mesmo código vendeu ou está parado em outra loja da rede.
+Seja objetivo, use os números, não invente dados. Respeite o valor de cada loja (uma loja de shopping vende diferente de uma de rua).`;
+  if (tipo === 'compras') {
+    return `${comum}
+Tarefa: SUGESTÃO DE COMPRAS (recompra). Priorize o que vendeu rápido (poucos dias até a 1ª venda, giro alto) e está com saldo baixo ou zerado. Antes de comprar, se outra loja tem o mesmo código parado, sugira transferir. Não recomende recomprar item que vendeu devagar ou com muito saldo. Agrupe também por grife/linha (quais grifes merecem reposição).
+Responda APENAS com JSON:
+{"resumo":"3 a 5 frases para o comprador",
+ "itens":[{"loja":"","codigo":"","produto":"","acao":"recomprar"|"recomprar pouco"|"transferir de outra loja"|"não recomprar","quantidade":0,"motivo":""}],
+ "grifes":[{"grife":"","acao":"repor"|"repor pouco"|"segurar","motivo":""}],
+ "alertas":["..."],"proximosPassos":["..."]}
+Limite "itens" aos 40 mais importantes.
+
+DADOS:
+${JSON.stringify(resumo)}`;
+  }
+  return `${comum}
+Tarefa: SUGESTÃO DE PROMOÇÃO para itens parados. Quanto mais tempo parado, mais urgente desovar. Ordem de preferência: 1) transferir para loja onde o mesmo código (ou a mesma grife) vende; 2) promoção com desconto proporcional ao tempo parado; 3) liquidar/kit/brinde para os mais antigos. Proteja a margem: desconto nunca abaixo do custo sem dizer isso. Sugira campanhas que agrupem itens (por grife, linha ou faixa de tempo).
+Responda APENAS com JSON:
+{"resumo":"3 a 5 frases para o gerente",
+ "itens":[{"loja":"","codigo":"","produto":"","acao":"transferir"|"promoção"|"liquidar"|"manter","descontoSugerido":0,"lojaDestino":"","motivo":""}],
+ "campanhas":[{"nome":"","criterio":"","desconto":0,"comoDivulgar":""}],
+ "alertas":["..."],"proximosPassos":["..."]}
+Limite "itens" aos 40 mais importantes.
+
+DADOS:
+${JSON.stringify(resumo)}`;
+}
+
 function registrarRotaPrecos(app, { exigirUsuario, exigirAba = () => (q, r, n) => n(), chamarSupabaseAdmin }) {
   if (typeof chamarSupabaseAdmin === 'function') lerSupabase = chamarSupabaseAdmin;
   /** O que o usuário logado pode usar de IA (para o BI esconder os botões). */
@@ -413,6 +448,27 @@ function registrarRotaPrecos(app, { exigirUsuario, exigirAba = () => (q, r, n) =
       res.json({ ...j, modelo: r.modelo, quando: new Date().toISOString(), uso: situacaoUso() });
     } catch (err) {
       console.error('Erro na análise de compras com IA:', err.message);
+      res.status(err.http || 500).json({ error: err.message });
+    }
+  });
+
+  app.post('/ia/parados', exigirUsuario('acessar_bi'), exigirAba('parados'), async (req, res) => {
+    try {
+      const { c: cIA, r: rIA } = await exigirIA(req.usuario, 'parados');
+      const b = req.body || {};
+      const tipo = b.tipo === 'compras' ? 'compras' : 'promocao';
+      if (!b.resumo || typeof b.resumo !== 'object') return res.status(400).json({ error: 'Faltou o resumo para a análise.' });
+      if (JSON.stringify(b.resumo).length > 120000) return res.status(413).json({ error: 'Dados grandes demais para a IA (filtre lojas ou linhas).' });
+      const u = situacaoUso();
+      if (u.usadas >= u.limite) return res.status(429).json({ error: `Limite de ${u.limite} pesquisas com IA no mês atingido.` });
+      const extra = textoExtraIA(cIA, rIA);
+      const r = await perguntarGemini(montarPedidoParados(tipo, b.resumo) + (extra ? `\n\n${extra}` : ''), { pesquisa: false });
+      uso.pesquisas++;
+      const j = jsonDoTexto(r.textoResp);
+      if (!j) throw Object.assign(new Error('A IA não devolveu uma resposta válida. Tente de novo.'), { http: 502 });
+      res.json({ ...j, tipo, modelo: r.modelo, quando: new Date().toISOString(), uso: situacaoUso() });
+    } catch (err) {
+      console.error('Erro na IA de produtos parados:', err.message);
       res.status(err.http || 500).json({ error: err.message });
     }
   });

@@ -27,6 +27,7 @@ const ROTAS = [
   [/^\/savwin\/minha-conexao$/, 'savwin_minha_conexao', 'Alterou a própria conexão SavWin'],
   [/^\/savwin\/conexao-usuario$/, 'savwin_conexao_usuario', 'Alterou a conexão SavWin de usuário'],
   [/^\/ia\/compras$/, 'ia_compras', 'IA: compras (CMV)'],
+  [/^\/ia\/parados$/, 'ia_parados', 'IA: produtos parados (compras/promoção)'],
   [/^\/precos\/pesquisar$/, 'ia_precos', 'IA: pesquisa de preços'],
   [/^\/api\/usuarios$/, 'usuario_criar', 'Criou usuário'],
   [/^\/api\/usuarios\/[^/]+\/senha$/, 'usuario_senha', 'Redefiniu senha de usuário']
