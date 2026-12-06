@@ -12,7 +12,8 @@
  *   saiu sem venda = saldo zerou sem venda (ajuste/transferência)
  */
 const pp = { base: null, quando: '', carregando: false, visao: 'resumo', situacao: 'nao', lojasSel: null, lojasDaConsulta: '', pediu: false, desdeCarregado: '', info: null };
-const ppGrade = new GradeExcel('ppGrade', { nomeArquivo: 'produtos_parados', porPagina: 300 });
+const ppGrade = new GradeExcel('ppGrade', { nomeArquivo: 'produtos_parados', porPagina: 300, detalhe: l => ppDetalhe(l) });
+const ppFonte = new WeakMap();   // linha da grade → produto(s) do kardex, para o triângulo ▶
 
 const ppISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const ppBR = iso => iso ? iso.split('-').reverse().join('/') : '';
@@ -230,22 +231,25 @@ function ppDesenhar() {
   const custoNao = todos.reduce((t, r) => t + (r.sit === 'vendidos' || r.sit === 'nao' ? r.custoParado : 0), 0);
   const quando = pp.quando ? new Date(pp.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   document.getElementById('ppInfo').textContent = `compras de ${ppBR(de) || '…'} a ${ppBR(ate) || 'hoje'} · kardex${quando ? ' de ' + quando : ''}${pp.info ? ` · ${ppN(pp.info.movimentos)} movimentos` : ''}`;
+  // os 3 primeiros cards filtram a grade (todos / vendidos / não vendidos)
   document.getElementById('ppCards').innerHTML = [
-    ['Comprados no período', ppN(todos.length), `produtos · ${ppN(comprado)} peças em ${new Set(todos.map(r => r.loja)).size} loja(s)`, ''],
-    ['✅ Vendidos', ppN(vend.length), `${pctV} dos produtos · ${ppN(tudo)} venderam tudo · ${ppN(vend.length - tudo)} parte · ${ppN(vendido)} peças vendidas`, 'destaque'],
-    ['⛔ Não vendidos', ppN(nao.length), `${ppN(nao.reduce((t, r) => t + r.saldo, 0))} peças sem nenhuma venda desde a compra`, ''],
+    ['Comprados no período', ppN(todos.length), `produtos · ${ppN(comprado)} peças em ${new Set(todos.map(r => r.loja)).size} loja(s)`, 'todos'],
+    ['✅ Vendidos', ppN(vend.length), `${pctV} dos produtos · ${ppN(tudo)} venderam tudo · ${ppN(vend.length - tudo)} parte · ${ppN(vendido)} peças vendidas`, 'vendidos'],
+    ['⛔ Não vendidos', ppN(nao.length), `${ppN(nao.reduce((t, r) => t + r.saldo, 0))} peças sem nenhuma venda desde a compra`, 'nao'],
     ['Custo em estoque', ppR(custoNao), 'saldo de hoje × custo médio (não vendidos + vendeu parte)', ''],
     ...(saiu.length ? [['Saiu sem venda', ppN(saiu.length), 'saldo zerou sem venda (ajuste/transferência)', '']] : [])
-  ].map(([t, v, s, cl]) => `<div class="cm-card ${cl}"><span>${t}</span><b>${v}</b><small>${s}</small></div>`).join('');
+  ].map(([t, v, s, sit]) => sit
+    ? `<div class="cm-card pp-card-clica${pp.situacao === sit ? ' destaque' : ''}" role="button" tabindex="0" title="Mostrar na lista" onclick="ppEscolherSituacao('${sit}')" onkeydown="if(event.key==='Enter')ppEscolherSituacao('${sit}')"><span>${t}</span><b>${v}</b><small>${s}</small></div>`
+    : `<div class="cm-card"><span>${t}</span><b>${v}</b><small>${s}</small></div>`).join('');
 
-  // botões 🛒 Sugestão de compras / 🏷️ Sugestão de promoção (parados-sugestoes.js)
-  if (typeof psDesenhar === 'function' && psDesenhar(todos)) return;
+  // 🛒 Sugestão de compras / 🏷️ Sugestão de promoção ficam abaixo da lista (parados-sugestoes.js)
+  if (typeof psDesenhar === 'function') psDesenhar(todos);
   const lista = pp.situacao === 'todos' ? todos : pp.situacao === 'vendidos' ? vend : nao;
   const nomeSit = { nao: 'nao_vendidos', vendidos: 'vendidos', todos: 'todos' }[pp.situacao];
   if (pp.visao === 'produto') {
     ppGrade.op.nomeArquivo = 'compras_' + nomeSit;
     ppGrade.op.primeiras = ['LOJA', 'SITUACAO', 'LINHA', 'GRIFE', 'PRODUTO'];
-    ppGrade.definir(lista.map(r => ({
+    ppGrade.definir(lista.map(r => ppLigar({
       LOJA: r.loja, SITUACAO: r.rotulo, LINHA: r.linha, GRIFE: r.grife, PRODUTO: r.produto, CODIGO: r.codigo, FORNECEDOR: r.fornecedor,
       'QTDE ESTOQUE ANTES DA COMPRA': r.estoqueAntes ?? '',
       'DATA 1A COMPRA': ppBR(r.compra1), 'DATA ULTIMA COMPRA': r.nCompras > 1 ? ppBR(r.compraUlt) : '',
@@ -255,14 +259,14 @@ function ppDesenhar() {
       'DIAS SEM VENDER': r.sit === 'nao' ? ppDias(r.compra1) ?? '' : (r.vendaUlt && r.saldo > 0 ? ppDias(r.vendaUlt) ?? '' : ''),
       'CUSTO COMPRA UNIT': Math.round((r.custoCompra || 0) * 100) / 100, 'CUSTO EM ESTOQUE': Math.round(r.custoParado * 100) / 100,
       NOTA: r.nota, 'QTDE COMPRAS NO PERIODO': r.nCompras
-    })).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['CUSTO EM ESTOQUE'] - a['CUSTO EM ESTOQUE']));
+    }, { produto: r, todos })).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['CUSTO EM ESTOQUE'] - a['CUSTO EM ESTOQUE']));
   } else {
     // o resumo conta TODOS os comprados da grife (o % vendidos faz sentido); o botão escolhe quais aparecem
     const g = new Map();
     todos.forEach(r => {
       const k = [r.loja, r.linha, r.grife].join('|');
-      const x = g.get(k) || { LOJA: r.loja, LINHA: r.linha || '—', GRIFE: r.grife || '—', _prod: 0, _vend: 0, _tudo: 0, _nao: 0, _comp: 0, _vendQ: 0, _saldo: 0, _custo: 0, _dias: [] };
-      x._prod++; x._comp += r.qtdComprada; x._vendQ += r.vendida; x._saldo += Math.max(0, r.saldo);
+      const x = g.get(k) || { LOJA: r.loja, LINHA: r.linha || '—', GRIFE: r.grife || '—', _itens: [], _prod: 0, _vend: 0, _tudo: 0, _nao: 0, _comp: 0, _vendQ: 0, _saldo: 0, _custo: 0, _dias: [] };
+      x._itens.push(r); x._prod++; x._comp += r.qtdComprada; x._vendQ += r.vendida; x._saldo += Math.max(0, r.saldo);
       if (r.sit === 'vendidos') { x._vend++; if (r.rotulo === 'vendeu tudo') x._tudo++; if (r.venda1) x._dias.push(ppDiasEntre(r.compra1, r.venda1)); }
       if (r.sit === 'nao') x._nao++;
       if (r.sit === 'vendidos' || r.sit === 'nao') x._custo += r.custoParado;
@@ -272,13 +276,13 @@ function ppDesenhar() {
     const mostrar = x => pp.situacao === 'todos' || (pp.situacao === 'vendidos' ? x._vend > 0 : x._nao > 0);
     ppGrade.op.nomeArquivo = 'compras_resumo_' + nomeSit;
     ppGrade.op.primeiras = ['LOJA', 'LINHA', 'GRIFE'];
-    ppGrade.definir([...g.values()].filter(mostrar).map(x => ({
+    ppGrade.definir([...g.values()].filter(mostrar).map(x => ppLigar({
       LOJA: x.LOJA, LINHA: x.LINHA, GRIFE: x.GRIFE, 'QTDE PRODUTOS': x._prod,
       'QTDE VENDIDOS': x._vend, 'QTDE VENDEU TUDO': x._tudo, 'QTDE NAO VENDIDOS': x._nao,
       '% VENDIDOS': (x._vend + x._nao) ? Math.round(x._vend / (x._vend + x._nao) * 1000) / 10 : '',
       'QTDE PECAS COMPRADAS': x._comp, 'QTDE PECAS VENDIDAS': x._vendQ, 'QTDE SALDO HOJE': x._saldo,
       'MEDIA DIAS ATE 1A VENDA': media(x._dias), 'CUSTO EM ESTOQUE': Math.round(x._custo * 100) / 100
-    })).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['CUSTO EM ESTOQUE'] - a['CUSTO EM ESTOQUE']));
+    }, { grupo: x._itens, todos })).sort((a, b) => a.LOJA.localeCompare(b.LOJA, 'pt-BR', { numeric: true }) || b['CUSTO EM ESTOQUE'] - a['CUSTO EM ESTOQUE']));
   }
   document.querySelectorAll('#ppVisao button').forEach(b => b.classList.toggle('ativo', b.dataset.v === pp.visao));
   document.querySelectorAll('#ppSituacao button').forEach(b => b.classList.toggle('ativo', b.dataset.s === pp.situacao));
@@ -286,3 +290,56 @@ function ppDesenhar() {
 
 function ppEscolherSituacao(s) { pp.situacao = s; ppDesenhar(); }
 function ppEscolherVisao(v) { pp.visao = v; ppDesenhar(); }
+
+// ------------------------------------------------------------ triângulo ▶ (detalhe da linha)
+function ppLigar(linha, fonte) { ppFonte.set(linha, fonte); return linha; }
+const ppSitIcone = r => r.rotulo === 'vendeu tudo' ? '✅' : r.rotulo === 'vendeu parte' ? '🟡' : r.sit === 'nao' ? '⛔' : '↪️';
+const ppSemVender = r => r.sit === 'nao' ? ppDias(r.compra1) : (r.vendaUlt && r.saldo > 0 ? ppDias(r.vendaUlt) : null);
+
+function ppDetalhe(linha) {
+  const f = ppFonte.get(linha);
+  if (!f) return '';
+  return f.grupo ? ppDetalheGrupo(f.grupo) : ppDetalheProduto(f.produto, f.todos);
+}
+
+/** Linha "por loja e grife": os produtos dessa grife na loja (na situação escolhida). */
+function ppDetalheGrupo(itens) {
+  const sit = pp.situacao;
+  const lista = itens.filter(r => sit === 'todos' || r.sit === sit)
+    .sort((a, b) => (a.sit === 'nao' ? 0 : 1) - (b.sit === 'nao' ? 0 : 1) || b.custoParado - a.custoParado);
+  if (!lista.length) return '<small class="cm-nota">Nenhum produto nesta situação.</small>';
+  const max = 200;
+  return `<div class="pp-det-tab"><table>
+    <thead><tr><th></th><th>Código</th><th>Produto</th><th>Situação</th><th class="gx-num">Antes</th><th class="gx-num">Comprada</th><th class="gx-num">Vendida</th><th class="gx-num">Saldo</th>
+      <th>1ª compra</th><th>Últ. venda</th><th class="gx-num">Dias sem vender</th><th class="gx-num">Custo em estoque</th></tr></thead>
+    <tbody>${lista.slice(0, max).map(r => `<tr><td>${ppSitIcone(r)}</td><td>${escHTML(r.codigo || '')}</td><td>${escHTML(r.produto || '')}</td><td>${escHTML(r.rotulo)}</td>
+      <td class="gx-num">${ppN(r.estoqueAntes || 0)}</td><td class="gx-num">${ppN(r.qtdComprada)}</td><td class="gx-num">${ppN(r.vendida)}</td><td class="gx-num">${ppN(r.saldo)}</td>
+      <td>${ppBR(r.compra1)}</td><td>${ppBR(r.vendaUlt)}</td><td class="gx-num">${ppSemVender(r) ?? ''}</td><td class="gx-num">${ppR(r.custoParado)}</td></tr>`).join('')}</tbody>
+  </table>${lista.length > max ? `<small class="cm-nota">Mostrando ${max} de ${lista.length}. Use a visão 📋 Por produto para ver todos.</small>` : ''}</div>`;
+}
+
+/** Linha "por produto": a história da compra e como o mesmo código está nas outras lojas. */
+function ppDetalheProduto(r, todos) {
+  const fato = (t, v) => `<div><span>${t}</span><b>${v === '' || v == null ? '—' : v}</b></div>`;
+  const ate1 = r.venda1 ? ppDiasEntre(r.compra1, r.venda1) : '';
+  const outras = (todos || []).filter(o => o !== r && (o.codigo || o.produto) === (r.codigo || r.produto) && o.loja !== r.loja);
+  const linhaTempo = [
+    r.estoqueAntes ? `tinha <b>${ppN(r.estoqueAntes)}</b> antes` : '',
+    `comprou <b>${ppN(r.qtdComprada)}</b> em ${ppBR(r.compra1)}${r.nCompras > 1 ? ` (${r.nCompras} compras, última ${ppBR(r.compraUlt)})` : ''}`,
+    r.vendida > 0 ? `vendeu <b>${ppN(r.vendida)}</b> (1ª em ${ppBR(r.venda1)}${ate1 !== '' ? `, ${ate1} d depois` : ''}; última ${ppBR(r.vendaUlt)})` : '<b>nenhuma venda</b> desde a compra',
+    r.ajustes ? `ajustes/transferências ${ppN(r.ajustes)}` : '',
+    `saldo hoje <b>${ppN(r.saldo)}</b>`
+  ].filter(Boolean).join(' → ');
+  return `<div class="pp-det">
+    <p class="pp-det-tempo">${ppSitIcone(r)} ${linhaTempo}</p>
+    <div class="pp-det-fatos">
+      ${fato('Nota', escHTML(r.nota || ''))}${fato('Fornecedor', escHTML(r.fornecedor || ''))}
+      ${fato('Custo compra unit.', ppR(r.custoCompra))}${fato('Preço médio', ppR(r.precoMedio))}
+      ${fato('Custo em estoque', ppR(r.custoParado))}${fato('Dias sem vender', ppSemVender(r) ?? '')}
+    </div>
+    ${outras.length ? `<h5>Mesmo código em outras lojas</h5><div class="pp-det-tab"><table>
+      <thead><tr><th>Loja</th><th>Situação</th><th class="gx-num">Comprada</th><th class="gx-num">Vendida</th><th class="gx-num">Saldo</th><th>1ª compra</th><th>Últ. venda</th></tr></thead>
+      <tbody>${outras.map(o => `<tr><td>${escHTML(ppNomeLoja(o.loja))}</td><td>${ppSitIcone(o)} ${escHTML(o.rotulo)}</td><td class="gx-num">${ppN(o.qtdComprada)}</td><td class="gx-num">${ppN(o.vendida)}</td><td class="gx-num">${ppN(o.saldo)}</td><td>${ppBR(o.compra1)}</td><td>${ppBR(o.vendaUlt)}</td></tr>`).join('')}</tbody>
+    </table></div>` : '<small class="cm-nota">Este código não foi comprado em outra loja no período.</small>'}
+  </div>`;
+}
