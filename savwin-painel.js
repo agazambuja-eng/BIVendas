@@ -646,7 +646,8 @@ async function consultarKardex(s, { codigos, desde }) {
       const partes = String(m.PRODUTO || '').replace(/\s+SALDO ANTERIOR:.*$/i, '').split(' - ').map(x => x.trim());
       p = { loja, matid: String(m.MATID || ''), codigo: partes[0] || '', produto: partes[1] || '', grife: partes[2] || '', linha: partes[3] || '',
         fornecedor: '', compra1: '', compraUlt: '', qtdComprada: 0, nCompras: 0, nota: '', custoCompra: 0,
-        estoqueAntes: null, vendida: 0, venda1: '', vendaUlt: '', ajustes: 0, saldo: 0, precoMedio: 0 };
+        estoqueAntes: null, vendida: 0, venda1: '', vendaUlt: '', ajustes: 0, saldo: 0, precoMedio: 0,
+        vendas: [] };   // [data, qtde líquida, valor] de cada venda/devolução (Recompra: vendas até N dias da compra)
       prods.set(k, p);
     }
     const data = isoDeBR(m.MVMDATAMOV || m.MVNDATASERVER);
@@ -659,11 +660,17 @@ async function consultarKardex(s, { codigos, desde }) {
       if (m.FORNECEDOR) p.fornecedor = String(m.FORNECEDOR).replace(/^\d+\s*-\s*/, '').trim();
       if (ent) p.custoCompra = numeroBR(m.VALORENTRADAS) / ent;
     } else if (p.compra1) {   // só conta o que veio depois da 1ª compra do período
+      const valorMov = () => {        // valor da movimentação no kardex (a custo); sem valor, qtde × preço médio
+        const v = numeroBR(m.VALORSAIDAS) - numeroBR(m.VALORENTRADAS);
+        return Math.round((v || (sai - ent) * numeroBR(m.PRECOMEDIO)) * 100) / 100;
+      };
       if (/VENDA/.test(tipo) || /VENDA DE PRODUTO/.test(desc)) {
         p.vendida += sai - ent;
+        p.vendas.push([data, sai - ent, valorMov()]);
         if (sai > 0) { if (!p.venda1) p.venda1 = data; p.vendaUlt = data; }
       } else if (/DEVOLUCAO|EXCLUIU PRODUTO|CANCELAMENTO/.test(desc)) {
         p.vendida -= ent - sai;          // devolução / venda desfeita volta para o estoque
+        p.vendas.push([data, sai - ent, valorMov()]);
       } else {
         p.ajustes += ent - sai;          // inventário, transferência e outros
       }
