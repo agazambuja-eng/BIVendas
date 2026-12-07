@@ -57,7 +57,7 @@ class GradeExcel {
         inteiro = inteiros && eQuantidade;
       } else if (vals.length && vals.every(v => GradeExcel.dataBR(v))) tipo = 'data';
       // percentuais, giro, cobertura, prazo: somar não faz sentido
-      const semTotal = /%|PERC|COBERTURA|GIRO|PRAZO|DIAS|PRIORIDADE|M[EÉ]DI|UNIT/i.test(k);
+      const semTotal = /%|PERC|COBERTURA|GIRO|PRAZO|DIAS|PRIORIDADE|M[EÉ]DI|UNIT|MODELOS/i.test(k);
       return { chave: k, titulo: k, tipo, inteiro, semTotal };
     });
     Object.keys(this.filtros).forEach(k => { if (!chaves.includes(k)) delete this.filtros[k]; });

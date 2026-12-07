@@ -110,6 +110,7 @@ function psDesenhar(itens) {
   if (!caixa) return false;
   if (!ps.modo) { caixa.innerHTML = ''; caixa.style.display = 'none'; if (grade) grade.innerHTML = ''; return false; }
   caixa.style.display = '';
+  if (ps.modo === 'recompra' && typeof rcDesenhar === 'function') return rcDesenhar(itens, caixa);
   const compras = ps.modo === 'compras';
   const linhas = compras ? psLinhasCompras(itens) : psLinhasPromocao(itens);
   const soma = k => linhas.reduce((t, l) => t + (Number(l[k]) || 0), 0);
