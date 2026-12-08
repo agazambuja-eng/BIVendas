@@ -54,8 +54,8 @@ function rcCalcular(itens) {
     const np = rcNoPrazo(r);
     const k = (rc.escopo === 'loja' ? r.loja + '|' : '') + (r.linha || '') + '|' + (r.codigo || r.produto) + '|' + r.grife;
     const x = porItem.get(k) || { lojas: new Set(), linha: r.linha, grife: r.grife || '—', produto: r.produto, codigo: r.codigo,
-      compra1: r.compra1, comprada: 0, qtd: 0, valor: 0, completo: true, falta: 0, prazo: np.prazo, aprox: false, ref: r };
-    x.lojas.add(r.loja); x.comprada += r.qtdComprada || 0; x.qtd += np.qtd; x.valor += np.valor;
+      compra1: r.compra1, comprada: 0, qtd: 0, valor: 0, saldo: 0, completo: true, falta: 0, prazo: np.prazo, aprox: false, ref: r };
+    x.lojas.add(r.loja); x.comprada += r.qtdComprada || 0; x.saldo += Number(r.saldo) || 0; x.qtd += np.qtd; x.valor += np.valor;
     if (r.compra1 < x.compra1) x.compra1 = r.compra1;
     if (!np.completo) { x.completo = false; x.falta = Math.max(x.falta, np.falta); }
     x.aprox = x.aprox || np.aprox;
@@ -80,7 +80,8 @@ function rcCalcular(itens) {
     const base = {
       LOJA: [...x.lojas].sort().join(', '), LINHA: x.linha, GRIFE: x.grife, PRODUTO: x.produto, CODIGO: x.codigo,
       'DATA 1A COMPRA': ppBR(x.compra1), 'PRAZO DIAS': x.prazo, 'QTDE COMPRADA': x.comprada,
-      'QTDE VENDIDA NA JANELA': Math.round(x.qtd * 100) / 100, 'VALOR VENDIDO NA JANELA': Math.round(x.valor * 100) / 100,
+      'QTDE VENDIDA NA JANELA': Math.round(x.qtd * 100) / 100, 'QTDE SALDO HOJE': Math.round(x.saldo * 100) / 100,
+      'VALOR VENDIDO NA JANELA': Math.round(x.valor * 100) / 100,
       'SELL-THROUGH %': Math.round(st * 10) / 10
     };
     if (!x.completo) {
@@ -158,7 +159,7 @@ function rcDesenhar(itens, caixa) {
         <b>Índice</b> = % do item na grife ÷ (100 ÷ modelos da grife). <b>Sell-through</b> = vendidas no prazo ÷ compradas. Cada linha é avaliada à parte: a grife só é comparada com ela mesma dentro de receituário, solar ou clip-on. Valores do kardex (a custo).</p>
     </div>`;
   psGrade.op.nomeArquivo = 'recompra_teste_' + String(rc.linha || '').toLowerCase().replace(/\W+/g, '_');
-  psGrade.op.primeiras = ['LOJA', 'LINHA', 'GRIFE', 'PRODUTO', 'CODIGO', 'RECOMENDACAO', 'REGRA FIXA', 'INDICE VS MEDIA', '% NA GRIFE', 'SELL-THROUGH %'];
+  psGrade.op.primeiras = ['LOJA', 'LINHA', 'GRIFE', 'PRODUTO', 'CODIGO', 'RECOMENDACAO', 'REGRA FIXA', 'INDICE VS MEDIA', '% NA GRIFE', 'SELL-THROUGH %', 'QTDE COMPRADA', 'QTDE VENDIDA NA JANELA', 'QTDE SALDO HOJE'];
   psGrade.definir(linhas.map(l => { const { _f, _r, _g, _p, ...resto } = l; return resto; }));
   ps.ultimas = linhas;
   return true;
