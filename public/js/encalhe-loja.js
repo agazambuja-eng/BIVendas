@@ -228,7 +228,8 @@ function plRenderizar(alvo) {
     (!tiposGrife || tiposGrife.has(x.grife)) && (!ep.loja || x.lojaCod === ep.loja) &&
     (!busca || `${x.grife} ${x.produto} ${x.loja}`.toUpperCase().includes(busca)));
   const recente = x => x.encalhado && x.diasEntrada !== null && x.diasEntrada < pl.diasRecente;
-  let lista = base.filter(x => (!pl.soEncalhados || x.encalhado) && !(pl.ocultarRecentes && recente(x)) && (!pl.soRemanejar || (x.encalhado && x.outras.length)));
+  const antesCol = base.filter(x => (!pl.soEncalhados || x.encalhado) && !(pl.ocultarRecentes && recente(x)) && (!pl.soRemanejar || (x.encalhado && x.outras.length)));
+  let lista = typeof epFcFiltrar === 'function' ? epFcFiltrar('prodloja', antesCol) : antesCol;
   const { campo, desc } = ep.ordem;
   const val = x => campo === 'diasParado' ? (x.diasParado ?? 1e6) : campo === 'outras' ? x.outras.length : x[campo];
   lista.sort((a, b) => { const A = val(a), B = val(b); const r = typeof A === 'string' ? String(A).localeCompare(String(B), 'pt-BR') : (A || 0) - (B || 0); return desc ? -r : r; });
@@ -238,7 +239,7 @@ function plRenderizar(alvo) {
   const remanejar = enc.filter(x => x.outras.length);
   const pecasTot = soma(base, x => x.pecas), custoTot = soma(base, x => x.custo);
   const vis = lista.slice(0, ep.mostrar);
-  const th = (c, r, cls = 'num') => `<th class="${cls} ee-ordenavel" onclick="epOrdenar('${c}')">${r}${ep.ordem.campo === c ? (ep.ordem.desc ? ' ▼' : ' ▲') : ''}</th>`;
+  const th = (c, r, cls = 'num') => `<th class="${cls} ee-ordenavel${typeof epFcClasse === 'function' ? epFcClasse('prodloja', c) : ''}" onclick="epOrdenar('${c}')">${r}${ep.ordem.campo === c ? (ep.ordem.desc ? ' ▼' : ' ▲') : ''}${typeof epFcBotao === 'function' ? epFcBotao('prodloja', c) : ''}</th>`;
   const quando = new Date(pl.dados.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
   alvo.innerHTML = `
@@ -254,11 +255,13 @@ function plRenderizar(alvo) {
       <label><input type="checkbox" ${pl.soRemanejar ? 'checked' : ''} onchange="plFiltro('soRemanejar', this.checked)"> Só os que vendem em outra loja</label>
       <span class="lf-ajuda">Vendas do BI de ${pl.dados.meses} meses · análise de ${quando} · <button type="button" class="tv-link" onclick="plMontar()">↻ refazer</button></span>
     </div>
+    ${typeof epFcBarra === 'function' ? epFcBarra('prodloja', antesCol.length, lista.length) : ''}
     <div class="ee-tabela-rolagem"><table class="la-tabela ee-tabela pl-tabela">
-      <thead><tr>${th('produto', 'Produto', 'ee-nome')}${th('loja', 'Loja', '')}${th('pecas', 'Peças')}${custoOk ? th('custo', 'Custo') : ''}
+      <thead><tr>${th('grife', 'Grife', '')}${th('produto', 'Produto', 'ee-nome')}${th('loja', 'Loja', '')}${th('pecas', 'Peças')}${custoOk ? th('custo', 'Custo') : ''}
         ${th('diasEntrada', 'Última entrada')}${th('vendidas', `Vendidas (${pl.dados.meses} m)`)}${th('diasParado', 'Parado há')}${th('outras', 'Vende em outra loja', '')}</tr></thead>
       <tbody>${vis.map(x => `<tr class="${x.encalhado ? 'pl-enc' : ''}">
-        <td class="ee-nome">${escHTML(x.produto)}${plIcones(x)}<small>${escHTML(x.grife)}${x.codigo ? ' · cód. ' + escHTML(x.codigo) : ''}</small></td>
+        <td>${escHTML(x.grife)}</td>
+        <td class="ee-nome">${escHTML(x.produto)}${plIcones(x)}<small>${x.codigo ? 'cód. ' + escHTML(x.codigo) : ''}</small></td>
         <td>${escHTML(epLojaCurta(x.loja))}</td>
         <td class="num">${epPc(x.pecas)}</td>${custoOk ? `<td class="num">${epR(x.custo)}</td>` : ''}
         <td class="num">${x.entrada ? x.entrada.toLocaleDateString('pt-BR') + `<small>${x.diasEntrada} d</small>` : '—'}</td>
