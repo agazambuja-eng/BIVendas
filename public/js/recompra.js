@@ -9,8 +9,10 @@
  *   QTDE VENDAS NO PERIODO  = vendas − devoluções com data entre "Compra de" e "até"
  *   DIAS 1A COMPRA ATE 1A VENDA = da 1ª compra do período até a 1ª venda depois dela
  *
- * Classificação (base do sistema de compras): "Dias após a compra" (padrão 45) conta as peças
- * vendidas da 1ª compra do período até N dias depois.
+ * Classificação (base do sistema de compras): cada compra abre um ciclo; "Dias após a compra"
+ * (padrão 45) conta as peças vendidas da compra até N dias depois (ou até a véspera da compra
+ * seguinte). Best seller e categoria valem para a ÚLTIMA compra do período (o ciclo atual);
+ * o histórico e o alerta mostram quando um ciclo anterior vendeu e a última compra parou.
  *   BEST SELLER = vendeu pelo menos 1 peça dentro do prazo
  *   CATEGORIA   = 🥉 Bronze (1 peça) · 🥈 Prata (2) · 🥇 Ouro (3 ou mais) — faixas editáveis
  *   Sem venda e o prazo ainda não acabou = ⏳ aguardando.
@@ -19,6 +21,22 @@ const rq = { base: null, desdeCarregado: '', carregando: false, lojasSel: null, 
   dias: 45, faixas: [1, 2, 3], categoria: '' };
 const RQ_CATS = ['🥉 Bronze', '🥈 Prata', '🥇 Ouro'];
 const RQ_SEM = '— sem venda no prazo';
+const RQ_ALERTA_PAROU = '⚠️ vendeu antes, última compra parada';
+
+/** Ciclos de compra: [{ data, qtd, vendido, limite, completo, falta, dias, cat }]. */
+function rqCiclos(compras, vendas) {
+  const porDia = [];
+  compras.forEach(([d, q]) => { const u = porDia[porDia.length - 1]; if (u && u.data === d) u.qtd += Number(q) || 0; else porDia.push({ data: d, qtd: Number(q) || 0 }); });
+  const n = Math.max(1, Number(rq.dias) || 45), hoje = rqHoje();
+  return porDia.map((c, i) => {
+    const prox = porDia[i + 1];
+    const fimPrazo = rqSomaDias(c.data, n);
+    const limite = prox && rqSomaDias(prox.data, -1) < fimPrazo ? rqSomaDias(prox.data, -1) : fimPrazo;
+    const vendido = Math.max(0, vendas.filter(([d]) => d >= c.data && d <= limite).reduce((t, v) => t + (Number(v[1]) || 0), 0));
+    const completo = !!prox || hoje > fimPrazo;
+    return { ...c, limite, vendido, completo, falta: completo ? 0 : rqDiasEntre(hoje, fimPrazo), dias: rqDiasEntre(c.data, limite < hoje ? limite : hoje), cat: rqCategoria(vendido) };
+  });
+}
 function rqSomaDias(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return rqISO(d); }
 const rqHoje = () => rqISO(new Date());
 /** Categoria pela quantidade vendida no prazo. */
@@ -155,16 +173,25 @@ function rqLinhas() {
     const compra1 = compras[0][0], compraUlt = compras[compras.length - 1][0];
     const custoUlt = Number(compras[compras.length - 1][2]) || r.custoCompra || 0;
     const venda1 = (vendas.find(([d, q]) => d >= compra1 && q > 0) || [])[0] || '';
-    // vendido em até N dias depois da 1ª compra do período
-    const dias = Math.max(1, Number(rq.dias) || 45), limite = rqSomaDias(compra1, dias);
-    const noPrazo = Math.max(0, (Array.isArray(r.vendas) ? r.vendas : []).filter(([d]) => d >= compra1 && d <= limite).reduce((t, v) => t + (Number(v[1]) || 0), 0));
-    const falta = rqDiasEntre(rqHoje(), limite);
-    const cat = rqCategoria(noPrazo);
-    const categoria = cat || (falta > 0 ? `⏳ aguardando (faltam ${falta} d)` : RQ_SEM);
+    // ciclos: cada compra (mesmo dia = uma compra) abre um ciclo. Vendas do ciclo = da compra até N dias
+    // depois, ou até a véspera da compra seguinte (o que vier antes). A classificação vale para o ÚLTIMO ciclo.
+    const ciclos = rqCiclos(compras, Array.isArray(r.vendas) ? r.vendas : []);
+    const atual = ciclos[ciclos.length - 1], primeiro = ciclos[0];
+    const noPrazo = atual.vendido;
+    const categoria = atual.cat || (atual.falta > 0 ? `⏳ aguardando (faltam ${atual.falta} d)` : RQ_SEM);
+    const comVenda = ciclos.filter(c => c.vendido > 0).length;
+    const antesVendeu = ciclos.slice(0, -1).some(c => c.vendido > 0);
+    const alerta = ciclos.length > 1 && antesVendeu && !atual.vendido && atual.completo ? RQ_ALERTA_PAROU
+      : ciclos.length > 1 && antesVendeu && !atual.vendido ? '⏳ vendeu antes, última compra ainda no prazo'
+      : ciclos.length > 1 && !antesVendeu && atual.vendido ? '↗️ só vendeu na última compra' : '';
     const vendaUlt = (vendas.filter(([, q]) => q > 0).pop() || [])[0] || '';
     return {
       LOJA: r.loja, FORNECEDOR: r.fornecedor || '', LINHA: r.linha || '', GRIFE: r.grife || '', CODIGO: r.codigo, PRODUTO: r.produto,
       'BEST SELLER': noPrazo > 0 ? '⭐ Best seller' : '', CATEGORIA: categoria, 'QTDE VENDIDA NO PRAZO': rqArred(noPrazo),
+      'DATA COMPRA DO CICLO': rqBR(atual.data), 'QTDE COMPRADA NO CICLO': rqArred(atual.qtd), 'DIAS DO CICLO': atual.dias,
+      ALERTA: alerta, 'CICLOS COM VENDA': `${comVenda} de ${ciclos.length}`,
+      'CATEGORIA 1A COMPRA': ciclos.length > 1 ? (primeiro.cat || RQ_SEM) : '',
+      'HISTORICO DOS CICLOS': ciclos.map(c => `${rqBR(c.data).slice(0, 5)}: ${rqN(c.qtd)}→${rqN(c.vendido)}`).join(' · '),
       'QTDE SALDO ANTERIOR': rqArred(r.saldoAnterior ?? r.estoqueAntes ?? 0),
       'QTDE COMPRAS NO PERIODO': rqArred(qtdCompras),
       'QTDE VENDAS NO PERIODO': rqArred(qtdVendas),
@@ -198,14 +225,14 @@ function rqDesenhar() {
   const f = { FORNECEDOR: rqEl('rqFornecedor')?.value || '', LINHA: rqEl('rqLinha')?.value || '', GRIFE: rqEl('rqGrife')?.value || '' };
   rqDesenharClassificacao(todas.filter(l => Object.entries(f).every(([k, v]) => !v || l[k] === v)));
   const linhas = todas.filter(l => Object.entries(f).every(([k, v]) => !v || l[k] === v))
-    .filter(l => !rq.categoria || (rq.categoria === 'best' ? l['BEST SELLER'] : rq.categoria === 'aguardando' ? /aguardando/.test(l.CATEGORIA) : l.CATEGORIA === rq.categoria))
+    .filter(l => !rq.categoria || (rq.categoria === 'best' ? l['BEST SELLER'] : rq.categoria === 'aguardando' ? /aguardando/.test(l.CATEGORIA) : rq.categoria === 'parou' ? l.ALERTA === RQ_ALERTA_PAROU : l.CATEGORIA === rq.categoria))
     .sort((a, b) => String(a.LOJA).localeCompare(String(b.LOJA), 'pt-BR', { numeric: true }) || a.GRIFE.localeCompare(b.GRIFE) || String(a.PRODUTO).localeCompare(String(b.PRODUTO)));
   const soma = k => linhas.reduce((t, l) => t + (Number(l[k]) || 0), 0);
   const info = rqEl('rqInfo');
   if (info) info.textContent = `compras de ${rqBR(rqDe())} a ${rqBR(rqAte())}` + (rq.quando ? ` · kardex de ${new Date(rq.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '') + (rq.info && rq.info.movimentos ? ` · ${rqN(rq.info.movimentos)} movimentos` : '');
   const res = rqEl('rqResumo');
   if (res) res.innerHTML = `<b>${rqN(linhas.length)}</b> produtos · saldo anterior <b>${rqN(soma('QTDE SALDO ANTERIOR'))}</b> · compras <b>${rqN(soma('QTDE COMPRAS NO PERIODO'))}</b> · vendas <b>${rqN(soma('QTDE VENDAS NO PERIODO'))}</b> · saldo hoje <b>${rqN(soma('QTDE SALDO HOJE'))}</b> peças`;
-  rqGrade.op.primeiras = ['LOJA', 'FORNECEDOR', 'LINHA', 'GRIFE', 'CODIGO', 'PRODUTO', 'BEST SELLER', 'CATEGORIA', 'QTDE VENDIDA NO PRAZO', 'QTDE SALDO ANTERIOR', 'QTDE COMPRAS NO PERIODO', 'QTDE VENDAS NO PERIODO', 'QTDE SALDO HOJE'];
+  rqGrade.op.primeiras = ['LOJA', 'FORNECEDOR', 'LINHA', 'GRIFE', 'CODIGO', 'PRODUTO', 'BEST SELLER', 'CATEGORIA', 'QTDE VENDIDA NO PRAZO', 'ALERTA', 'CICLOS COM VENDA', 'HISTORICO DOS CICLOS', 'DATA COMPRA DO CICLO', 'QTDE COMPRADA NO CICLO', 'QTDE SALDO ANTERIOR', 'QTDE COMPRAS NO PERIODO', 'QTDE VENDAS NO PERIODO', 'QTDE SALDO HOJE'];
   rqGrade.definir(linhas);
 }
 
@@ -219,7 +246,8 @@ function rqDesenharClassificacao(linhas) {
     ['best', '⭐ Best seller', n(l => l['BEST SELLER'])],
     ...RQ_CATS.map(c => [c, c, n(l => l.CATEGORIA === c)]),
     [RQ_SEM, '— Sem venda', n(l => l.CATEGORIA === RQ_SEM)],
-    ['aguardando', '⏳ Aguardando', n(l => /aguardando/.test(l.CATEGORIA))]
+    ['aguardando', '⏳ Aguardando', n(l => /aguardando/.test(l.CATEGORIA))],
+    ['parou', '⚠️ Vendeu antes, parou', n(l => l.ALERTA === RQ_ALERTA_PAROU)]
   ];
   const ativo = document.activeElement && caixa.contains(document.activeElement) ? document.activeElement.id : '';
   caixa.innerHTML = `
@@ -229,6 +257,6 @@ function rqDesenharClassificacao(linhas) {
       ${RQ_CATS.map((c, i) => `<label>${c} a partir de <input type="number" id="rqFaixa${i}" min="1" max="99" value="${escHTML(rq.faixas[i])}" onchange="rq.faixas[${i}]=this.value; rqDesenhar()"> ${i === 2 ? 'ou mais' : ''}</label>`).join('')}
     </div>
     <div class="rq-chips" role="group" aria-label="Filtrar por categoria">${chips.map(([v, t, q]) => `<button type="button" class="${rq.categoria === v ? 'ativo' : ''}" onclick="rq.categoria=${escHTML(JSON.stringify(v))}; rqDesenhar()">${t} <b>${rqN(q)}</b></button>`).join('')}</div>
-    <p class="cm-nota">Conta as peças vendidas da <b>1ª compra do período</b> até <b>${escHTML(rq.dias)} dias</b> depois. <b>Best seller</b> = vendeu pelo menos 1 peça nesse prazo. Sem venda e prazo ainda correndo = <b>aguardando</b>.</p>`;
+    <p class="cm-nota">Cada compra abre um <b>ciclo</b>: conta as peças vendidas da compra até <b>${escHTML(rq.dias)} dias</b> depois (ou até a compra seguinte, se vier antes). <b>Best seller</b> e <b>categoria</b> valem para a <b>última compra</b> do período; o histórico mostra os ciclos anteriores (data: comprou→vendeu). <b>⚠️ Vendeu antes, parou</b> = um ciclo anterior vendeu, mas a última compra não vendeu nada no prazo. Sem venda e prazo correndo = <b>aguardando</b>.</p>`;
   if (ativo) rqEl(ativo)?.focus();
 }
