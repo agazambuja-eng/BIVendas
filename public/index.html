@@ -83,6 +83,7 @@
   <button type="button" onclick="mudarAba('comissao')" id="btnAbaComissao" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">💰 Comissão</button>
   <button type="button" onclick="mudarAba('cmv')" id="btnAbaCmv" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🧾 CMV</button>
   <button type="button" onclick="mudarAba('parados')" id="btnAbaParados" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🧊 Produtos parados<span id="ppBadge" class="pp-badge" style="display: none;"></span></button>
+  <button type="button" onclick="mudarAba('recompra')" id="btnAbaRecompra" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🔁 Re-compra</button>
   <button type="button" onclick="mudarAba('detalhes')" id="btnAbaDetalhes" style="padding: 8px 16px; background: #e0e0e0; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🔍 Detalhes de Vendas (Período)</button>
 </div>
   
@@ -703,6 +704,40 @@
     </div>
   </div>
 
+  <!-- === ABA: RE-COMPRA (kardex: saldo anterior, compras, vendas, datas e prazo compra → venda) === -->
+  <div id="conteudoAbaRecompra" style="display: none; flex-direction: column; gap: 15px;">
+    <div style="background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd;">
+      <div class="cm-cab">
+        <h3 style="margin: 0; color: #333; font-size: 16px;">🔁 Re-compra <small class="arm-sub">o que foi comprado no período: saldo anterior, compras, vendas e prazo entre a compra e a venda</small></h3>
+      </div>
+      <div class="cmv-filtros pp-filtros">
+        <div class="pp-lojas-campo">
+          <span class="pp-rotulo">Lojas</span>
+          <button type="button" id="rqBtnLojas" class="tv-botao" onclick="rqAbrirLojas(event)"><span class="pp-lojas-resumo">Todas</span> <span class="tv-seta">▾</span></button>
+          <div id="rqPainelLojas" class="tv-painel pp-painel-lojas" style="display: none;" onclick="event.stopPropagation()">
+            <div class="tv-acoes">
+              <button type="button" class="tv-link" onclick="rqMarcarLojas(true)">Marcar todas</button>
+              <button type="button" class="tv-link" onclick="rqMarcarLojas(false)">Desmarcar todas</button>
+            </div>
+            <div id="rqListaLojas" class="tv-lista"></div>
+            <p class="tv-nota">Trocar as lojas filtra na hora, sem buscar de novo.</p>
+          </div>
+        </div>
+        <label>Fornecedor <select id="rqFornecedor" onchange="rqDesenhar()"><option value="">Todos os fornecedores</option></select></label>
+        <label>Linha <select id="rqLinha" onchange="rqDesenhar()"><option value="">Todas as linhas</option></select></label>
+        <label>Grife <select id="rqGrife" onchange="rqDesenhar()"><option value="">Todas as grifes</option></select></label>
+        <label title="Data da compra: o kardex é buscado desta data até hoje">Compra de <input type="date" id="rqCompraDe" onchange="rqMudouDe()"></label>
+        <label>até <input type="date" id="rqCompraAte" onchange="rqDesenhar()"></label>
+        <button type="button" id="rqBtnAtualizar" class="btn-comparar-lojas" onclick="rqCarregar(true)" title="Busca de novo no kardex do SavWin">🔄 Atualizar</button>
+        <small id="rqInfo" class="cm-nota"></small>
+      </div>
+      <div id="rqStatus" class="ee-status" style="display: none;"></div>
+      <p id="rqResumo" class="ps-resumo"></p>
+      <div id="rqGrade"><p class="gx-vazio">Abrindo a aba, o BI busca no kardex do SavWin as compras desde a data, com saldo anterior e vendas.</p></div>
+      <p class="cm-nota pp-nota">Fonte: <b>kardex</b> do SavWin, uma linha por loja × produto comprado no período. <b>Saldo anterior</b> = saldo no dia "Compra de". <b>Compras</b> e <b>vendas</b> (vendas − devoluções) com data entre "Compra de" e "até". <b>Dias 1ª compra até 1ª venda</b> = prazo da primeira compra do período até a primeira venda depois dela. O kardex usa a sua <b>Conexão SavWin</b>.</p>
+    </div>
+  </div>
+
   <div id="conteudoAbaDetalhes" style="display: none; flex-direction: column; gap: 15px; background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd;">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px;">
       <h3 style="margin: 0; color: #333; font-size: 16px;">Auditoria Completa de Itens por OS (API Bruta)</h3>
@@ -1006,5 +1041,6 @@
   <script src="/js/produtos-parados.js"></script>
   <script src="/js/parados-sugestoes.js"></script>
   <script src="/js/parados-recompra.js"></script>
+  <script src="/js/recompra.js"></script>
 </body>
 </html>

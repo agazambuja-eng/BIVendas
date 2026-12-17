@@ -15,13 +15,15 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://uumttubexjtgzeualqnz.
 const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_o177jMO-LmlRF6sY-cx4tA_fv5KIEKa';
 const DOMINIO_LOGIN = 'bivendas.local';
 
-const ABAS_BI = ['dashboard', 'metas', 'cards', 'produtos', 'comparativo', 'comissao', 'cmv', 'parados', 'detalhes'];
+const ABAS_BI = ['dashboard', 'metas', 'cards', 'produtos', 'comparativo', 'comissao', 'cmv', 'parados', 'recompra', 'detalhes'];
 
-/** Bloqueia a rota se a aba estiver escondida para o usuário (usar depois de exigirUsuario). */
+/** Bloqueia a rota se a aba estiver escondida para o usuário (usar depois de exigirUsuario).
+ *  Com uma lista de abas, libera se o usuário tiver pelo menos uma delas. */
 function exigirAba(aba) {
+  const abas = Array.isArray(aba) ? aba : [aba];
   return (req, res, next) => {
     const b = req.usuario && Array.isArray(req.usuario.abas_bloqueadas) ? req.usuario.abas_bloqueadas : [];
-    if (b.includes(aba)) return res.status(403).json({ error: 'Você não tem acesso a esta aba do BI. Fale com o administrador.' });
+    if (abas.every(a => b.includes(a))) return res.status(403).json({ error: 'Você não tem acesso a esta aba do BI. Fale com o administrador.' });
     next();
   };
 }
