@@ -227,10 +227,12 @@ function epOrdenarLista(lista) {
     return desc ? -r : r;
   });
 }
-function epTh(campo, rotulo, cls = 'num') {
+function epTh(campo, rotulo, cls = 'num', visao = '') {
   const seta = ep.ordem.campo === campo ? (ep.ordem.desc ? ' ▼' : ' ▲') : '';
-  return `<th class="${cls} ee-ordenavel" onclick="epOrdenar('${campo}')">${rotulo}${seta}</th>`;
+  const fc = visao && typeof epFcBotao === 'function';
+  return `<th class="${cls} ee-ordenavel${fc ? epFcClasse(visao, campo) : ''}" onclick="epOrdenar('${campo}')">${rotulo}${seta}${fc ? epFcBotao(visao, campo) : ''}</th>`;
 }
+const epFiltraCol = (visao, linhas) => (typeof epFcFiltrar === 'function' ? epFcFiltrar(visao, linhas) : linhas);
 
 function epRenderizarTabela() {
   const alvo = document.getElementById('epTabela');
@@ -243,16 +245,18 @@ function epRenderizarTabela() {
 
   if (ep.visao === 'grife') {
     const doTipo = epGrifesDoTipo();
-    let lista = (ep.dados.Cobertura || []).map((g, i) => ({ ...g, ordem: i }))
+    const semFiltroCol = (ep.dados.Cobertura || []).map((g, i) => ({ ...g, ordem: i }))
       .filter(g => (!doTipo || doTipo.has(String(g.Chave))) && casa(g));
+    let lista = epFiltraCol('grife', semFiltroCol);
     epOrdenarLista(lista);
     const vis = lista.slice(0, ep.mostrar);
     const nunca = lista.filter(g => !g.UltimaVenda);
     alvo.innerHTML = `
       <p class="lf-ajuda"><b>${lista.length}</b> grifes${ep.tipo ? ' de ' + TIPOS_EP[ep.tipo].toLowerCase() : ''}, da mais parada para a que mais gira ·
         <b>${nunca.length}</b> sem venda em ${ep.dados.meses} meses (${epPc(nunca.reduce((s, g) => s + g.Qtde, 0))} peças${custoOk ? ' · ' + epR(nunca.reduce((s, g) => s + g.Custo, 0)) : ''}). Clique numa grife para ver os produtos por loja.</p>
+      ${typeof epFcBarra === 'function' ? epFcBarra('grife', semFiltroCol.length, lista.length) : ''}
       <div class="ee-tabela-rolagem"><table class="la-tabela ee-tabela">
-        <thead><tr>${epTh('Descricao', 'Grife', 'ee-nome')}${epTh('Qtde', 'Peças')}${epTh('Produtos', 'Produtos')}${epTh('GiroMensal', 'Giro mensal')}${epTh('parado', 'Parado há')}${epTh('MesesCobertura', 'Cobertura (meses)')}${custoOk ? epTh('Custo', 'Custo') : ''}${epTh('DiasEmEstoque', 'Dias em estoque')}</tr></thead>
+        <thead><tr>${epTh('Descricao', 'Grife', 'ee-nome', 'grife')}${epTh('Qtde', 'Peças', 'num', 'grife')}${epTh('Produtos', 'Produtos', 'num', 'grife')}${epTh('GiroMensal', 'Giro mensal', 'num', 'grife')}${epTh('parado', 'Parado há', 'num', 'grife')}${epTh('MesesCobertura', 'Cobertura (meses)', 'num', 'grife')}${custoOk ? epTh('Custo', 'Custo', 'num', 'grife') : ''}${epTh('DiasEmEstoque', 'Dias em estoque', 'num', 'grife')}</tr></thead>
         <tbody>${vis.map(g => {
           const aberto = ep.detalhes[g.Chave] && ep.detalhes[g.Chave].aberto;
           const parado = g.UltimaVenda ? `${epN(g.DiasSemVender, 0)} d <small>últ. ${escHTML(g.UltimaVenda)}</small>` : '<span class="ee-enc">nunca vendeu</span>';
@@ -438,8 +442,9 @@ function epHtmlDetalhe(chave) {
 
 // ---------------------------------------------------------------- exportar
 /**
- * Exportar. Na visão "O que está encalhado" sai POR PRODUTO: uma coluna de peças por loja,
- * custo, preço de venda e promoção (lê as grifes da lista atual e os preços no SavWin).
+ * Exportar. Na visão "O que está encalhado" sai POR PRODUTO: a grife numa coluna, uma coluna de
+ * peças por loja, custo, preço de venda e promoção (lê só as grifes da lista atual, com a busca e
+ * os filtros de coluna, e os preços no SavWin).
  * Nas outras visões sai a tabela da tela.
  */
 async function epExportar(formato = 'csv') {
@@ -542,7 +547,8 @@ async function epExportarProdutos(formato) {
     // grifes da lista atual (tipo e busca), na ordem da tela
     const doTipo = epGrifesDoTipo();
     const busca = ep.busca.trim().toUpperCase();
-    const grifes = (ep.dados.Cobertura || []).filter(g => (!doTipo || doTipo.has(String(g.Chave))) && (!busca || String(g.Descricao || '').toUpperCase().includes(busca)));
+    const grifes = (ep.dados.Cobertura || []).filter(g => (!doTipo || doTipo.has(String(g.Chave))) && (!busca || String(g.Descricao || '').toUpperCase().includes(busca))
+      && (typeof epFcPassa !== 'function' || epFcPassa('grife', g)));   // filtros de coluna da tela
     if (!grifes.length) throw new Error('Nenhuma grife na lista para exportar.');
 
     // 1) produtos × lojas de cada grife (3 por vez; reaproveita as já abertas)

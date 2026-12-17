@@ -406,6 +406,9 @@ th.th-filtro span { margin-right: 4px; }
 .btn-filtro-col:hover { background: rgba(94,231,255,.22) !important; color: #fff !important; }
 th.filtrada .btn-filtro-col { background: #5ee7ff !important; color: #0a0e26 !important; border-color: #5ee7ff !important; box-shadow: 0 0 8px rgba(94,231,255,.6) !important; }
 th.filtrada { color: #5ee7ff !important; }
+.ep-fc-barra { margin: 4px 0 8px; font-size: 12.5px; color: #c9d1ff; }
+.ee-tabela th .btn-filtro-col { margin-left: 4px; }
+.btn-filtro-col.ativo { background: #5ee7ff !important; color: #0a0e26 !important; }
 .popup-filtro { position: absolute; z-index: 3000; display: none; width: 290px; padding: 10px; border-radius: 10px;
   background: linear-gradient(160deg, #161d48, #0e1333); border: 1px solid rgba(120,140,255,.4); color: #e8ecff;
   box-shadow: 0 18px 45px rgba(0,0,0,.6), 0 0 22px rgba(94,231,255,.15); font-size: 12px; text-transform: none; letter-spacing: 0; }
