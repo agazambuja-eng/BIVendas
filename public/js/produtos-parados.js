@@ -188,6 +188,8 @@ async function ppCarregar(atualizar) {
     clearInterval(timer);
     pp.carregando = false;
     if (bt) { bt.disabled = false; bt.textContent = '🔄 Atualizar'; }
+    // a data "Compra de" mudou enquanto buscava: busca de novo com a data nova
+    if (pp.base && ppDesde() && ppDesde() !== pp.desdeCarregado) setTimeout(() => ppCarregar(false), 0);
   }
 }
 
