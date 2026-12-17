@@ -17,7 +17,7 @@ const IMP_ABAS = {                // nome digitado (normalizado) -> aba
   dashboard: 'dashboard', 'dashboard executivo': 'dashboard', metas: 'metas',
   'visao geral': 'cards', 'visao geral & pagamentos': 'cards', pagamentos: 'cards', cards: 'cards',
   produtos: 'produtos', 'avaliacao de produtos': 'produtos', comparativo: 'comparativo',
-  comissao: 'comissao', cmv: 'cmv', parados: 'parados', 'produtos parados': 'parados', detalhes: 'detalhes', 'detalhes de vendas': 'detalhes', 'detalhes de vendas (periodo)': 'detalhes'
+  comissao: 'comissao', cmv: 'cmv', parados: 'parados', 'produtos parados': 'parados', recompra: 'recompra', 're-compra': 'recompra', 're compra': 'recompra', detalhes: 'detalhes', 'detalhes de vendas': 'detalhes', 'detalhes de vendas (periodo)': 'detalhes'
 };
 const imp = { linhas: [], resultado: [], rodando: false };
 

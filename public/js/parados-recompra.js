@@ -39,7 +39,7 @@ function rcNoPrazo(r) {
   const limite = rcSomaDias(r.compra1, prazo);
   let qtd = 0, valor = 0, aprox = false;
   if (Array.isArray(r.vendas)) {
-    r.vendas.forEach(([d, q, v]) => { if (d && d <= limite) { qtd += Number(q) || 0; valor += Number(v) || 0; } });
+    r.vendas.forEach(([d, q, v]) => { if (d && d >= r.compra1 && d <= limite) { qtd += Number(q) || 0; valor += Number(v) || 0; } });
   } else {                              // kardex guardado antes desta versão: usa tudo que vendeu
     qtd = r.vendida || 0; valor = qtd * (r.precoMedio || 0); aprox = true;
   }

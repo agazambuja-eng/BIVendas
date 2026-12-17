@@ -66,6 +66,9 @@ const TOUR_ABAS = {
     { alvo: '#conteudoAbaParados > :first-child', titulo: '🧊 Produtos parados', texto: 'Escolha o período da <b>compra</b>: o BI separa o que foi comprado em <b>vendidos</b> (vendeu tudo ou parte) e <b>não vendidos</b> desde a compra.' },
     { alvo: '#ppCards', titulo: '💸 Quanto está parado', texto: 'Comprados, % vendidos, não vendidos e o custo parado. Use <b>Não vendidos · Vendidos · Todos</b> e veja <b>por loja e grife</b> ou <b>por produto</b>.' }
   ],
+  recompra: [
+    { alvo: '#conteudoAbaRecompra > :first-child', titulo: '🔁 Re-compra', texto: 'Filtre por loja, fornecedor, linha, grife e período da compra. Cada linha mostra <b>saldo anterior</b>, <b>compras</b> e <b>vendas do período</b>, saldo de hoje, datas da última compra e venda e os <b>dias entre a compra e a venda</b>. Filtre as colunas como no Excel e exporte.' }
+  ],
   detalhes: [
     { alvo: '#conteudoAbaDetalhes > :first-child', titulo: '🔍 Detalhes de Vendas', texto: 'Cada item de cada OS do período, para conferir. Filtre as colunas como no Excel e exporte.' }
   ]

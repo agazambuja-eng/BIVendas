@@ -92,7 +92,7 @@ async function carregarAcessoIA() {
 }
 
 // --- ABAS LIBERADAS PARA O USUÁRIO (usuarios.abas_bloqueadas) ---
-const BOTOES_ABAS = { dashboard: 'btnAbaDashboard', metas: 'btnAbaMetas', cards: 'btnAbaCards', produtos: 'btnAbaProdutos', comparativo: 'btnAbaComparativo', comissao: 'btnAbaComissao', cmv: 'btnAbaCmv', parados: 'btnAbaParados', detalhes: 'btnAbaDetalhes' };
+const BOTOES_ABAS = { dashboard: 'btnAbaDashboard', metas: 'btnAbaMetas', cards: 'btnAbaCards', produtos: 'btnAbaProdutos', comparativo: 'btnAbaComparativo', comissao: 'btnAbaComissao', cmv: 'btnAbaCmv', parados: 'btnAbaParados', recompra: 'btnAbaRecompra', detalhes: 'btnAbaDetalhes' };
 const abaDoUsuario = aba => typeof abaLiberada !== 'function' || abaLiberada(aba);
 function aplicarAbasDoUsuario() {
   Object.entries(BOTOES_ABAS).forEach(([aba, id]) => {
@@ -140,6 +140,11 @@ function mudarAba(aba) {
   if (conteudoParados) conteudoParados.style.display = aba === 'parados' ? "flex" : "none";
   if (btnParados) { btnParados.style.background = aba === 'parados' ? "#0078d7" : "#e0e0e0"; btnParados.style.color = aba === 'parados' ? "#fff" : "#333"; }
   if (aba === 'parados' && typeof ppAoAbrir === 'function') ppAoAbrir();
+  const btnRecompra = document.getElementById("btnAbaRecompra");
+  const conteudoRecompra = document.getElementById("conteudoAbaRecompra");
+  if (conteudoRecompra) conteudoRecompra.style.display = aba === 'recompra' ? "flex" : "none";
+  if (btnRecompra) { btnRecompra.style.background = aba === 'recompra' ? "#0078d7" : "#e0e0e0"; btnRecompra.style.color = aba === 'recompra' ? "#fff" : "#333"; }
+  if (aba === 'recompra' && typeof rqAoAbrir === 'function') rqAoAbrir();
 
   conteudoCards.style.display = "none";
   conteudoDashboard.style.display = "none";
@@ -178,7 +183,7 @@ function mudarAba(aba) {
   }
 
   // Classe da aba ativa (usada pelo tema escuro)
-  const idsBotoes = { cards: 'btnAbaCards', dashboard: 'btnAbaDashboard', metas: 'btnAbaMetas', produtos: 'btnAbaProdutos', comparativo: 'btnAbaComparativo', comissao: 'btnAbaComissao', cmv: 'btnAbaCmv', parados: 'btnAbaParados', detalhes: 'btnAbaDetalhes' };
+  const idsBotoes = { cards: 'btnAbaCards', dashboard: 'btnAbaDashboard', metas: 'btnAbaMetas', produtos: 'btnAbaProdutos', comparativo: 'btnAbaComparativo', comissao: 'btnAbaComissao', cmv: 'btnAbaCmv', parados: 'btnAbaParados', recompra: 'btnAbaRecompra', detalhes: 'btnAbaDetalhes' };
   document.querySelectorAll('#biTabsHeader button').forEach(b => b.classList.toggle('aba-ativa', b.id === idsBotoes[aba]));
   // no celular/tablet a barra de abas rola: mantém a aba ativa à vista
   const ativa = document.getElementById(idsBotoes[aba]);
