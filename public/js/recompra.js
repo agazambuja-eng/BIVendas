@@ -8,8 +8,24 @@
  *   QTDE COMPRAS NO PERIODO = compras com data entre "Compra de" e "até"
  *   QTDE VENDAS NO PERIODO  = vendas − devoluções com data entre "Compra de" e "até"
  *   DIAS 1A COMPRA ATE 1A VENDA = da 1ª compra do período até a 1ª venda depois dela
+ *
+ * Classificação (base do sistema de compras): "Dias após a compra" (padrão 45) conta as peças
+ * vendidas da 1ª compra do período até N dias depois.
+ *   BEST SELLER = vendeu pelo menos 1 peça dentro do prazo
+ *   CATEGORIA   = 🥉 Bronze (1 peça) · 🥈 Prata (2) · 🥇 Ouro (3 ou mais) — faixas editáveis
+ *   Sem venda e o prazo ainda não acabou = ⏳ aguardando.
  */
-const rq = { base: null, desdeCarregado: '', carregando: false, lojasSel: null, quando: '', info: null, t0: 0 };
+const rq = { base: null, desdeCarregado: '', carregando: false, lojasSel: null, quando: '', info: null, t0: 0,
+  dias: 45, faixas: [1, 2, 3], categoria: '' };
+const RQ_CATS = ['🥉 Bronze', '🥈 Prata', '🥇 Ouro'];
+const RQ_SEM = '— sem venda no prazo';
+function rqSomaDias(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return rqISO(d); }
+const rqHoje = () => rqISO(new Date());
+/** Categoria pela quantidade vendida no prazo. */
+function rqCategoria(qtd) {
+  const [b, p, o] = rq.faixas.map(v => Math.max(0, Number(v) || 0));
+  return qtd >= o ? RQ_CATS[2] : qtd >= p ? RQ_CATS[1] : qtd >= b && qtd > 0 ? RQ_CATS[0] : '';
+}
 const rqGrade = new GradeExcel('rqGrade', { nomeArquivo: 're_compra', porPagina: 300,
   extra: { PRODUTO: l => (typeof ppIcones === 'function' ? ppIcones(l.PRODUTO, l.GRIFE, l['CUSTO UNIT ULTIMA COMPRA']) : '') } });
 const rqEl = id => document.getElementById(id);
@@ -139,9 +155,16 @@ function rqLinhas() {
     const compra1 = compras[0][0], compraUlt = compras[compras.length - 1][0];
     const custoUlt = Number(compras[compras.length - 1][2]) || r.custoCompra || 0;
     const venda1 = (vendas.find(([d, q]) => d >= compra1 && q > 0) || [])[0] || '';
+    // vendido em até N dias depois da 1ª compra do período
+    const dias = Math.max(1, Number(rq.dias) || 45), limite = rqSomaDias(compra1, dias);
+    const noPrazo = Math.max(0, (Array.isArray(r.vendas) ? r.vendas : []).filter(([d]) => d >= compra1 && d <= limite).reduce((t, v) => t + (Number(v[1]) || 0), 0));
+    const falta = rqDiasEntre(rqHoje(), limite);
+    const cat = rqCategoria(noPrazo);
+    const categoria = cat || (falta > 0 ? `⏳ aguardando (faltam ${falta} d)` : RQ_SEM);
     const vendaUlt = (vendas.filter(([, q]) => q > 0).pop() || [])[0] || '';
     return {
       LOJA: r.loja, FORNECEDOR: r.fornecedor || '', LINHA: r.linha || '', GRIFE: r.grife || '', CODIGO: r.codigo, PRODUTO: r.produto,
+      'BEST SELLER': noPrazo > 0 ? '⭐ Best seller' : '', CATEGORIA: categoria, 'QTDE VENDIDA NO PRAZO': rqArred(noPrazo),
       'QTDE SALDO ANTERIOR': rqArred(r.saldoAnterior ?? r.estoqueAntes ?? 0),
       'QTDE COMPRAS NO PERIODO': rqArred(qtdCompras),
       'QTDE VENDAS NO PERIODO': rqArred(qtdVendas),
@@ -173,13 +196,39 @@ function rqDesenhar() {
   const todas = rqLinhas();
   rqOpcoes(todas);
   const f = { FORNECEDOR: rqEl('rqFornecedor')?.value || '', LINHA: rqEl('rqLinha')?.value || '', GRIFE: rqEl('rqGrife')?.value || '' };
+  rqDesenharClassificacao(todas.filter(l => Object.entries(f).every(([k, v]) => !v || l[k] === v)));
   const linhas = todas.filter(l => Object.entries(f).every(([k, v]) => !v || l[k] === v))
+    .filter(l => !rq.categoria || (rq.categoria === 'best' ? l['BEST SELLER'] : rq.categoria === 'aguardando' ? /aguardando/.test(l.CATEGORIA) : l.CATEGORIA === rq.categoria))
     .sort((a, b) => String(a.LOJA).localeCompare(String(b.LOJA), 'pt-BR', { numeric: true }) || a.GRIFE.localeCompare(b.GRIFE) || String(a.PRODUTO).localeCompare(String(b.PRODUTO)));
   const soma = k => linhas.reduce((t, l) => t + (Number(l[k]) || 0), 0);
   const info = rqEl('rqInfo');
   if (info) info.textContent = `compras de ${rqBR(rqDe())} a ${rqBR(rqAte())}` + (rq.quando ? ` · kardex de ${new Date(rq.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '') + (rq.info && rq.info.movimentos ? ` · ${rqN(rq.info.movimentos)} movimentos` : '');
   const res = rqEl('rqResumo');
   if (res) res.innerHTML = `<b>${rqN(linhas.length)}</b> produtos · saldo anterior <b>${rqN(soma('QTDE SALDO ANTERIOR'))}</b> · compras <b>${rqN(soma('QTDE COMPRAS NO PERIODO'))}</b> · vendas <b>${rqN(soma('QTDE VENDAS NO PERIODO'))}</b> · saldo hoje <b>${rqN(soma('QTDE SALDO HOJE'))}</b> peças`;
-  rqGrade.op.primeiras = ['LOJA', 'FORNECEDOR', 'LINHA', 'GRIFE', 'CODIGO', 'PRODUTO', 'QTDE SALDO ANTERIOR', 'QTDE COMPRAS NO PERIODO', 'QTDE VENDAS NO PERIODO', 'QTDE SALDO HOJE'];
+  rqGrade.op.primeiras = ['LOJA', 'FORNECEDOR', 'LINHA', 'GRIFE', 'CODIGO', 'PRODUTO', 'BEST SELLER', 'CATEGORIA', 'QTDE VENDIDA NO PRAZO', 'QTDE SALDO ANTERIOR', 'QTDE COMPRAS NO PERIODO', 'QTDE VENDAS NO PERIODO', 'QTDE SALDO HOJE'];
   rqGrade.definir(linhas);
+}
+
+// ------------------------------------------------------------ classificação (best seller e categoria)
+function rqDesenharClassificacao(linhas) {
+  const caixa = rqEl('rqClassificacao');
+  if (!caixa) return;
+  const n = f => linhas.filter(f).length;
+  const chips = [
+    ['', 'Todos', linhas.length],
+    ['best', '⭐ Best seller', n(l => l['BEST SELLER'])],
+    ...RQ_CATS.map(c => [c, c, n(l => l.CATEGORIA === c)]),
+    [RQ_SEM, '— Sem venda', n(l => l.CATEGORIA === RQ_SEM)],
+    ['aguardando', '⏳ Aguardando', n(l => /aguardando/.test(l.CATEGORIA))]
+  ];
+  const ativo = document.activeElement && caixa.contains(document.activeElement) ? document.activeElement.id : '';
+  caixa.innerHTML = `
+    <div class="rq-params">
+      <label>Dias após a compra <input type="number" id="rqDias" min="1" max="365" value="${escHTML(rq.dias)}" onchange="rq.dias=this.value; rqDesenhar()"></label>
+      <span class="rq-sep">Categoria pelas peças vendidas no prazo:</span>
+      ${RQ_CATS.map((c, i) => `<label>${c} a partir de <input type="number" id="rqFaixa${i}" min="1" max="99" value="${escHTML(rq.faixas[i])}" onchange="rq.faixas[${i}]=this.value; rqDesenhar()"> ${i === 2 ? 'ou mais' : ''}</label>`).join('')}
+    </div>
+    <div class="rq-chips" role="group" aria-label="Filtrar por categoria">${chips.map(([v, t, q]) => `<button type="button" class="${rq.categoria === v ? 'ativo' : ''}" onclick="rq.categoria=${escHTML(JSON.stringify(v))}; rqDesenhar()">${t} <b>${rqN(q)}</b></button>`).join('')}</div>
+    <p class="cm-nota">Conta as peças vendidas da <b>1ª compra do período</b> até <b>${escHTML(rq.dias)} dias</b> depois. <b>Best seller</b> = vendeu pelo menos 1 peça nesse prazo. Sem venda e prazo ainda correndo = <b>aguardando</b>.</p>`;
+  if (ativo) rqEl(ativo)?.focus();
 }
