@@ -33,8 +33,11 @@ function rqCiclos(compras, vendas) {
     const fimPrazo = rqSomaDias(c.data, n);
     const limite = prox && rqSomaDias(prox.data, -1) < fimPrazo ? rqSomaDias(prox.data, -1) : fimPrazo;
     const vendido = Math.max(0, vendas.filter(([d]) => d >= c.data && d <= limite).reduce((t, v) => t + (Number(v[1]) || 0), 0));
+    // vendido no ciclo inteiro (até a véspera da compra seguinte ou hoje), para mostrar o que saiu depois do prazo
+    const fimCiclo = prox ? rqSomaDias(prox.data, -1) : hoje;
+    const total = Math.max(0, vendas.filter(([d]) => d >= c.data && d <= fimCiclo).reduce((t, v) => t + (Number(v[1]) || 0), 0));
     const completo = !!prox || hoje > fimPrazo;
-    return { ...c, limite, vendido, completo, falta: completo ? 0 : rqDiasEntre(hoje, fimPrazo), dias: rqDiasEntre(c.data, limite < hoje ? limite : hoje), cat: rqCategoria(vendido) };
+    return { ...c, limite, vendido, depois: Math.max(0, total - vendido), completo, falta: completo ? 0 : rqDiasEntre(hoje, fimPrazo), dias: rqDiasEntre(c.data, limite < hoje ? limite : hoje), cat: rqCategoria(vendido) };
   });
 }
 function rqSomaDias(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return rqISO(d); }
@@ -155,6 +158,8 @@ async function rqCarregar(atualizar) {
     clearInterval(timer);
     rq.carregando = false;
     if (bt) { bt.disabled = false; bt.textContent = '🔄 Atualizar'; }
+    // a data "Compra de" mudou enquanto buscava: busca de novo com a data nova
+    if (rq.base && rqDe() && rqDe() !== rq.desdeCarregado) setTimeout(() => rqCarregar(false), 0);
   }
 }
 
@@ -191,7 +196,7 @@ function rqLinhas() {
       'DATA COMPRA DO CICLO': rqBR(atual.data), 'QTDE COMPRADA NO CICLO': rqArred(atual.qtd), 'DIAS DO CICLO': atual.dias,
       ALERTA: alerta, 'CICLOS COM VENDA': `${comVenda} de ${ciclos.length}`,
       'CATEGORIA 1A COMPRA': ciclos.length > 1 ? (primeiro.cat || RQ_SEM) : '',
-      'HISTORICO DOS CICLOS': ciclos.map(c => `${rqBR(c.data).slice(0, 5)}: ${rqN(c.qtd)}→${rqN(c.vendido)}`).join(' · '),
+      'HISTORICO DOS CICLOS': ciclos.map(c => `${rqBR(c.data).slice(0, 5)}: ${rqN(c.qtd)}→${rqN(c.vendido)}${c.depois ? ` (+${rqN(c.depois)} após ${Math.max(1, Number(rq.dias) || 45)} d)` : ''}`).join(' · '),
       'QTDE SALDO ANTERIOR': rqArred(r.saldoAnterior ?? r.estoqueAntes ?? 0),
       'QTDE COMPRAS NO PERIODO': rqArred(qtdCompras),
       'QTDE VENDAS NO PERIODO': rqArred(qtdVendas),
@@ -220,6 +225,11 @@ function rqOpcoes(linhas) {
 
 function rqDesenhar() {
   if (!rq.base) return;
+  // a grade só vale para o período que o kardex buscou (saldo anterior é o do dia "Compra de"): se mudou, busca de novo
+  if (rqDe() && rq.desdeCarregado && rqDe() !== rq.desdeCarregado) {
+    if (!rq.carregando) rqCarregar(false);
+    return;
+  }
   const todas = rqLinhas();
   rqOpcoes(todas);
   const f = { FORNECEDOR: rqEl('rqFornecedor')?.value || '', LINHA: rqEl('rqLinha')?.value || '', GRIFE: rqEl('rqGrife')?.value || '' };
@@ -229,7 +239,7 @@ function rqDesenhar() {
     .sort((a, b) => String(a.LOJA).localeCompare(String(b.LOJA), 'pt-BR', { numeric: true }) || a.GRIFE.localeCompare(b.GRIFE) || String(a.PRODUTO).localeCompare(String(b.PRODUTO)));
   const soma = k => linhas.reduce((t, l) => t + (Number(l[k]) || 0), 0);
   const info = rqEl('rqInfo');
-  if (info) info.textContent = `compras de ${rqBR(rqDe())} a ${rqBR(rqAte())}` + (rq.quando ? ` · kardex de ${new Date(rq.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '') + (rq.info && rq.info.movimentos ? ` · ${rqN(rq.info.movimentos)} movimentos` : '');
+  if (info) info.textContent = `compras de ${rqBR(rqDe())} a ${rqBR(rqAte())} · kardex desde ${rqBR(rq.desdeCarregado)}` + (rq.quando ? ` · kardex de ${new Date(rq.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '') + (rq.info && rq.info.movimentos ? ` · ${rqN(rq.info.movimentos)} movimentos` : '');
   const res = rqEl('rqResumo');
   if (res) res.innerHTML = `<b>${rqN(linhas.length)}</b> produtos · saldo anterior <b>${rqN(soma('QTDE SALDO ANTERIOR'))}</b> · compras <b>${rqN(soma('QTDE COMPRAS NO PERIODO'))}</b> · vendas <b>${rqN(soma('QTDE VENDAS NO PERIODO'))}</b> · saldo hoje <b>${rqN(soma('QTDE SALDO HOJE'))}</b> peças`;
   rqGrade.op.primeiras = ['LOJA', 'FORNECEDOR', 'LINHA', 'GRIFE', 'CODIGO', 'PRODUTO', 'BEST SELLER', 'CATEGORIA', 'QTDE VENDIDA NO PRAZO', 'ALERTA', 'CICLOS COM VENDA', 'HISTORICO DOS CICLOS', 'DATA COMPRA DO CICLO', 'QTDE COMPRADA NO CICLO', 'QTDE SALDO ANTERIOR', 'QTDE COMPRAS NO PERIODO', 'QTDE VENDAS NO PERIODO', 'QTDE SALDO HOJE'];
