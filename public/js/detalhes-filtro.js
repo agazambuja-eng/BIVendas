@@ -22,6 +22,17 @@ let detalhesPopup = null;        // { chave, marcados: Set, valores: [...] }
 
 const LIMITE_VALORES_FILTRO = 1000;
 
+// colunas como no Excel: largura arrastando a borda e ordem arrastando o cabeçalho (grade-excel.js)
+const detalhesFlex = typeof GradeExcel === 'function' ? GradeExcel.flexPara('detalhes', {
+  container: 'detalhesRolagem',
+  colunas: () => detalhesColunas,
+  definirColunas: lista => { detalhesColunas = lista; },
+  redesenhar: () => aplicarFiltrosDetalhes(),
+  visiveis: () => detalhesVisiveis,
+  texto: (c, item) => textoFiltro(c, item),
+  padrao: () => renderizarDetalhes(detalhesItens)
+}) : null;
+
 function colunasFixasDetalhes() {
   const moeda = v => formatarMoedaBR(v);
   return [
@@ -68,6 +79,7 @@ function renderizarDetalhes(itens) {
   detalhesColunas = colunasFixasDetalhes().concat(extras.map(k => ({
     chave: k, titulo: k, extra: true, valor: i => (i[k] === null || i[k] === undefined ? '' : String(i[k])), estilo: 'white-space: nowrap;'
   })));
+  if (detalhesFlex) detalhesFlex.aplicarOrdem();
   // filtros de colunas que não existem mais são descartados
   Object.keys(detalhesFiltros).forEach(k => { if (!detalhesColunas.some(c => c.chave === k)) delete detalhesFiltros[k]; });
   desenharCabecalhoDetalhes();
@@ -87,11 +99,17 @@ function desenharCabecalhoDetalhes() {
   linha.innerHTML = detalhesColunas.map(c => {
     const filtrada = detalhesFiltros[c.chave] && detalhesFiltros[c.chave].size;
     const ordem = detalhesOrdem && detalhesOrdem.chave === c.chave ? (detalhesOrdem.dir > 0 ? ' ↑' : ' ↓') : '';
-    return `<th class="${c.extra ? 'th-extra ' : ''}th-filtro${filtrada ? ' filtrada' : ''}" style="padding: 8px; border-bottom: 1px solid #ddd; white-space: nowrap;" title="${c.extra ? 'Campo da API: ' + escHTML(c.chave) : ''}">
-      <span>${escHTML(c.titulo)}${ordem}</span>
-      <button type="button" class="btn-filtro-col" onclick="abrirFiltroColuna(event, ${escHTML(JSON.stringify(c.chave))})" title="Filtrar / ordenar">${filtrada ? '⏷' : '▾'}</button>
-    </th>`;
+    const classe = `${c.extra ? 'th-extra ' : ''}th-filtro${filtrada ? ' filtrada' : ''}`, estilo = 'padding: 8px; border-bottom: 1px solid #ddd; white-space: nowrap;';
+    const miolo = `<span>${escHTML(c.titulo)}${ordem}</span>
+      <button type="button" class="btn-filtro-col" draggable="false" onclick="abrirFiltroColuna(event, ${escHTML(JSON.stringify(c.chave))})" title="Filtrar / ordenar">${filtrada ? '⏷' : '▾'}</button>`;
+    if (detalhesFlex) return detalhesFlex.thFlex(c, miolo, classe, estilo, c.extra ? 'Campo da API: ' + escHTML(c.chave) + ' · arraste para mudar de lugar' : '');
+    return `<th class="${classe}" style="${estilo}" title="${c.extra ? 'Campo da API: ' + escHTML(c.chave) : ''}">${miolo}</th>`;
   }).join('');
+  if (detalhesFlex) {
+    detalhesFlex.aplicarLarguras(linha.closest('table'));
+    const bt = document.getElementById('btnColunasPadraoDetalhes');
+    if (bt) bt.style.display = detalhesFlex.personalizado() ? '' : 'none';
+  }
 }
 
 function aplicarFiltrosDetalhes() {
@@ -147,20 +165,20 @@ function desenharCorpoDetalhes(lista) {
   if (rodape) {
     const pctDesc = tot.bruto > 0 ? (tot.desconto / tot.bruto) * 100 : 0;
     const cel = 'padding: 8px; border-top: 2px solid #b8daff; white-space: nowrap;';
-    const extrasVazias = detalhesColunas.filter(c => c.extra).map(() => `<td style="${cel}"></td>`).join('');
-    rodape.innerHTML = lista.length ? `<tr>
-      <td style="${cel}">TOTAL · ${tot.lojas.size} loja(s)</td>
-      <td style="${cel} color: #0078d7;">${tot.os.size} OS</td>
-      <td style="${cel}"></td>
-      <td style="${cel}">${tot.clientes.size} cliente(s)</td>
-      <td style="${cel}">${tot.vendedores.size} vendedor(es)</td>
-      <td style="${cel}">${lista.length} item(ns)</td>
-      <td style="${cel} text-align: center;">${tot.qtd.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}</td>
-      <td style="${cel} text-align: right;">${formatarMoedaBR(tot.bruto)}</td>
-      <td style="${cel} text-align: right; color: #d9534f;">${formatarMoedaBR(tot.desconto)}</td>
-      <td style="${cel} text-align: right; color: #28a745;">${formatarMoedaBR(tot.liquido)}</td>
-      <td style="${cel} font-size: 11px; color: #d9534f;" title="Desconto sobre o valor bruto">${pctDesc.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% desc.</td>
-      ${extrasVazias}</tr>` : '';
+    const totais = {
+      LOJA: `TOTAL · ${tot.lojas.size} loja(s)`, OS: [`${tot.os.size} OS`, 'color: #0078d7;'], CLIENTE: `${tot.clientes.size} cliente(s)`,
+      VENDEDOR: `${tot.vendedores.size} vendedor(es)`, PRODUTO: `${lista.length} item(ns)`,
+      QUANTIDADE: [tot.qtd.toLocaleString('pt-BR', { maximumFractionDigits: 2 }), 'text-align: center;'],
+      VALORBRUTOPRODUTO: [formatarMoedaBR(tot.bruto), 'text-align: right;'],
+      DESCPRODUTO: [formatarMoedaBR(tot.desconto), 'text-align: right; color: #d9534f;'],
+      LIQUIDOPRODUTO: [formatarMoedaBR(tot.liquido), 'text-align: right; color: #28a745;'],
+      TIPOVENDA: [`${pctDesc.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% desc.`, 'font-size: 11px; color: #d9534f;']
+    };
+    // na ordem das colunas da tela (o usuário pode arrastar as colunas)
+    rodape.innerHTML = lista.length ? `<tr>${detalhesColunas.map(c => {
+      const t = totais[c.chave], [txt, est] = Array.isArray(t) ? t : [t || '', ''];
+      return `<td style="${cel} ${est}"${c.chave === 'TIPOVENDA' ? ' title="Desconto sobre o valor bruto"' : ''}>${txt}</td>`;
+    }).join('')}</tr>` : '';
   }
 }
 

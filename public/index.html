@@ -744,13 +744,14 @@
       <h3 style="margin: 0; color: #333; font-size: 16px;">Auditoria Completa de Itens por OS (API Bruta)</h3>
       <div style="display: flex; align-items: center; gap: 10px;">
         <span id="contadorRegistrosDetalhe" style="font-size: 12px; color: #666; font-weight: bold;">Exibindo 0 registros</span>
+        <button type="button" id="btnColunasPadraoDetalhes" class="btn-secundario cfg-btn-pequeno" onclick="GradeExcel.todas['detalhesRolagem'].layoutPadrao()" style="display: none;" title="Volta a ordem e a largura das colunas para o padrão">↺ Colunas padrão</button>
         <button type="button" id="btnLimparFiltrosDetalhes" class="btn-secundario cfg-btn-pequeno" onclick="limparTodosFiltrosDetalhes()" style="display: none;" title="Tira todos os filtros e a ordenação da tabela">✖ Limpar filtros</button>
         <button type="button" class="btn-comparar-lojas" onclick="exportarDetalhesCSV()" title="Baixa os registros com todos os campos da API (abre no Excel). Com filtro, baixa só o que está filtrado.">⬇️ Exportar CSV</button>
       </div>
     </div>
     <p style="font-size: 12px; color: #666; margin: 0;">Lista detalhada de todos os produtos, quantidades e valores retornados. Depois das colunas principais aparecem <b>todos os outros campos que a API devolve</b> (role para a direita).</p>
     
-    <div style="overflow-x: auto; max-height: 500px; border: 1px solid #e0e0e0; border-radius: 4px;">
+    <div id="detalhesRolagem" style="overflow-x: auto; max-height: 500px; border: 1px solid #e0e0e0; border-radius: 4px;">
       <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left;">
         <thead style="background: #f5f5f5; position: sticky; top: 0; z-index: 1;">
           <tr id="cabecalhoDetalhesLinha">
@@ -1020,6 +1021,7 @@
   <script src="/js/comparar-lojas.js"></script>
   <script src="/js/indicacoes.js"></script>
   <script src="/js/produtos.js"></script>
+  <script src="/js/grade-excel.js"></script>
   <script src="/js/detalhes-filtro.js"></script>
   <script src="/js/armacoes.js"></script>
   <script src="/js/precos-web.js"></script>
@@ -1032,7 +1034,6 @@
   <script src="/js/analise-ia.js"></script>
   <script src="/js/encalhe-loja.js"></script>
   <script src="/js/comissao.js"></script>
-  <script src="/js/grade-excel.js"></script>
   <script src="/js/lentes-relatorio.js"></script>
   <script src="/js/lentes-graficos.js"></script>
   <script src="/js/cmv.js"></script>

@@ -8,14 +8,15 @@
  *
  *   Opcional: { detalhe: linha => html } põe um triângulo ▶ em cada linha que abre o html embaixo.
  *             { extra: { COLUNA: linha => html } } acrescenta html (ex.: ícones 🔍) depois do texto da célula.
- *             { colunasFlex: true } colunas como no Excel: arrastar a borda do cabeçalho muda a largura
- *               (duplo clique ajusta ao conteúdo) e arrastar o cabeçalho muda a coluna de lugar.
- *               O layout fica guardado neste navegador (localStorage 'gx.layout.<id>').
+ *             { colunasFlex: false } desliga as colunas flexíveis (ligadas por padrão): arrastar a borda do
+ *               cabeçalho muda a largura (duplo clique ajusta ao conteúdo) e arrastar o cabeçalho muda a
+ *               coluna de lugar. O layout fica guardado neste navegador (localStorage 'gx.layout.<id>').
+ *   GradeExcel.flexPara(id, {...}) dá o mesmo a uma tabela que não é GradeExcel (aba Detalhes).
  */
 class GradeExcel {
   constructor(idContainer, opcoes = {}) {
     this.id = idContainer;
-    this.op = { nomeArquivo: 'grade', porPagina: 300, ...opcoes };
+    this.op = { nomeArquivo: 'grade', porPagina: 300, colunasFlex: true, ...opcoes };
     this.linhas = []; this.colunas = []; this.filtros = {}; this.ordem = null; this.mostrar = this.op.porPagina;
     this.popup = null; this.abertos = new Set();
     this.layout = { ordem: [], larguras: {} };
@@ -182,7 +183,7 @@ class GradeExcel {
       ativo = true;
       if (!this.colunas.some(c => this.layout.larguras[c.chave])) { this.medirLarguras(); this.renderizar(); }
       const el = document.getElementById(this.id);
-      col = el.querySelector(`col[data-chave="${CSS.escape(chave)}"]`); tabela = el.querySelector('table.gx-tabela');
+      col = el.querySelector(`col[data-chave="${CSS.escape(chave)}"]`); tabela = el.querySelector('table');
       w0 = this.layout.larguras[chave] || 140; t0 = tabela ? tabela.getBoundingClientRect().width : 0;
       document.body.classList.add('gx-redimensionando');
     };
@@ -243,6 +244,46 @@ class GradeExcel {
     this.arrastando = null;
     const el = document.getElementById(this.id);
     if (el) el.querySelectorAll('th.gx-arrastando, th.gx-alvo-esq, th.gx-alvo-dir').forEach(th => th.classList.remove('gx-arrastando', 'gx-alvo-esq', 'gx-alvo-dir'));
+  }
+
+  /** Cabeçalho flexível para tabelas de fora (mesmo HTML do <th> da GradeExcel). */
+  thFlex(c, conteudo, classe = '', estilo = '', titulo = '') {
+    const me = `GradeExcel.todas['${this.id}']`, ch = escHTML(JSON.stringify(c.chave));
+    return `<th class="${classe} gx-flex" style="${estilo}" title="${titulo || 'Arraste para mudar a coluna de lugar'}" draggable="true" data-chave="${escHTML(c.chave)}"
+      ondragstart="${me}.arrastarInicio(event, ${ch})" ondragover="${me}.arrastarSobre(event)" ondragleave="this.classList.remove('gx-alvo-esq','gx-alvo-dir')" ondrop="${me}.soltar(event, ${ch})" ondragend="${me}.arrastarFim()">${conteudo}<span class="gx-redim" title="Arraste para mudar a largura · duplo clique ajusta ao conteúdo" onpointerdown="${me}.redimInicio(event, ${ch})" ondblclick="${me}.autoAjustar(event, ${ch})"></span></th>`;
+  }
+  /** Coloca <colgroup> e largura fixa na tabela, se o usuário já mudou alguma largura. */
+  aplicarLarguras(tabela) {
+    if (!tabela) return;
+    const larg = this.layout.larguras || {};
+    const fixo = this.colunas.some(c => larg[c.chave]);
+    tabela.querySelectorAll(':scope > colgroup').forEach(cg => cg.remove());
+    tabela.classList.toggle('gx-fixa', fixo);
+    if (!fixo) { tabela.style.width = this.larguraOriginal ?? tabela.style.width; return; }
+    if (this.larguraOriginal === undefined) this.larguraOriginal = tabela.style.width;
+    const cg = document.createElement('colgroup');
+    cg.innerHTML = this.colunas.map(c => `<col data-chave="${escHTML(c.chave)}" style="width:${Math.round(larg[c.chave] || 140)}px">`).join('');
+    tabela.insertBefore(cg, tabela.firstChild);
+    tabela.style.width = Math.round(this.colunas.reduce((t, c) => t + (larg[c.chave] || 140), 0)) + 'px';
+  }
+  /**
+   * Colunas flexíveis numa tabela que não é GradeExcel.
+   *   f = { container, colunas(): [...], definirColunas(lista), redesenhar(), visiveis(), texto(col, linha), padrao() }
+   */
+  static flexPara(id, f) {
+    const g = Object.create(GradeExcel.prototype);
+    g.id = f.container; g.op = { colunasFlex: true }; g.mostrar = 300; g.filtros = {};
+    g.layout = { ordem: [], larguras: {} };
+    try { const l = JSON.parse(localStorage.getItem('gx.layout.' + id) || 'null'); if (l) g.layout = { ordem: l.ordem || [], larguras: l.larguras || {} }; } catch (e) { /* sem localStorage */ }
+    Object.defineProperty(g, 'colunas', { get: f.colunas, set: f.definirColunas });
+    g.salvarLayout = () => { try { localStorage.setItem('gx.layout.' + id, JSON.stringify(g.layout)); } catch (e) { /* sem localStorage */ } };
+    g.layoutPadrao = () => { g.layout = { ordem: [], larguras: {} }; try { localStorage.removeItem('gx.layout.' + id); } catch (e) { /* */ } f.padrao(); };
+    g.renderizar = f.redesenhar;
+    g.visiveis = f.visiveis;
+    g.texto = f.texto;
+    g.personalizado = () => !!((g.layout.ordem || []).length || Object.keys(g.layout.larguras || {}).length);
+    GradeExcel.todas[f.container] = g;
+    return g;
   }
 
   /** Triângulo ▶: abre/fecha o detalhe de uma linha (índice em this.linhas). */
