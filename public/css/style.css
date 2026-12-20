@@ -997,6 +997,18 @@ th.filtrada { color: #5ee7ff !important; }
 .gx-barra { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; }
 .gx-contador { color: #8a93c9; flex: 1; }
 .gx-rolagem { max-height: 600px; overflow: auto; border-radius: 8px; border: 1px solid rgba(94,231,255,.15); }
+/* GradeExcel com colunas flexíveis (largura e ordem como no Excel) */
+.gx-tabela.gx-fixa { table-layout: fixed; }
+.gx-tabela.gx-fixa th, .gx-tabela.gx-fixa td { overflow: hidden; text-overflow: ellipsis; }
+.gx-tabela th.gx-flex { position: relative; cursor: grab; user-select: none; }
+.gx-tabela th.gx-flex:active { cursor: grabbing; }
+.gx-redim { position: absolute; top: 0; right: -4px; width: 9px; height: 100%; cursor: col-resize; z-index: 2; touch-action: none; }
+.gx-redim::after { content: ''; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 1px; background: rgba(94,231,255,.25); }
+.gx-redim:hover::after, .gx-redimensionando .gx-redim::after { background: #5ee7ff; width: 2px; }
+body.gx-redimensionando, body.gx-redimensionando * { cursor: col-resize !important; user-select: none !important; }
+.gx-tabela th.gx-arrastando { opacity: .45; }
+.gx-tabela th.gx-alvo-esq { box-shadow: inset 3px 0 0 #5ee7ff; }
+.gx-tabela th.gx-alvo-dir { box-shadow: inset -3px 0 0 #5ee7ff; }
 .gx-tabela { width: 100%; border-collapse: collapse; font-size: 12px; }
 .gx-tabela th, .gx-tabela td { padding: 6px 8px; border-bottom: 1px solid rgba(94,231,255,.08); white-space: nowrap; text-align: left; }
 .gx-tabela thead th { position: sticky; top: 0; z-index: 2; background: #121845; color: #5ee7ff; font-size: 11px; text-transform: uppercase; }

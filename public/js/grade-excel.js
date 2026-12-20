@@ -8,6 +8,9 @@
  *
  *   Opcional: { detalhe: linha => html } põe um triângulo ▶ em cada linha que abre o html embaixo.
  *             { extra: { COLUNA: linha => html } } acrescenta html (ex.: ícones 🔍) depois do texto da célula.
+ *             { colunasFlex: true } colunas como no Excel: arrastar a borda do cabeçalho muda a largura
+ *               (duplo clique ajusta ao conteúdo) e arrastar o cabeçalho muda a coluna de lugar.
+ *               O layout fica guardado neste navegador (localStorage 'gx.layout.<id>').
  */
 class GradeExcel {
   constructor(idContainer, opcoes = {}) {
@@ -15,7 +18,27 @@ class GradeExcel {
     this.op = { nomeArquivo: 'grade', porPagina: 300, ...opcoes };
     this.linhas = []; this.colunas = []; this.filtros = {}; this.ordem = null; this.mostrar = this.op.porPagina;
     this.popup = null; this.abertos = new Set();
+    this.layout = { ordem: [], larguras: {} };
+    if (this.op.colunasFlex) {
+      try { const l = JSON.parse(localStorage.getItem('gx.layout.' + this.id) || 'null'); if (l) this.layout = { ordem: l.ordem || [], larguras: l.larguras || {} }; } catch (e) { /* sem localStorage */ }
+    }
     GradeExcel.todas[idContainer] = this;
+  }
+  salvarLayout() {
+    try { localStorage.setItem('gx.layout.' + this.id, JSON.stringify(this.layout)); } catch (e) { /* sem localStorage */ }
+  }
+  /** Volta a ordem e a largura das colunas para o padrão. */
+  layoutPadrao() {
+    this.layout = { ordem: [], larguras: {} };
+    try { localStorage.removeItem('gx.layout.' + this.id); } catch (e) { /* sem localStorage */ }
+    this.definir(this.linhas);
+  }
+  /** Aplica a ordem guardada (colunas novas ficam no fim). */
+  aplicarOrdem() {
+    const ord = this.layout.ordem || [];
+    if (!this.op.colunasFlex || !ord.length) return;
+    const pos = c => { const i = ord.indexOf(c.chave); return i < 0 ? 1e6 : i; };
+    this.colunas = this.colunas.map((c, i) => ({ c, i })).sort((a, b) => pos(a.c) - pos(b.c) || a.i - b.i).map(x => x.c);
   }
 
   // ------------------------------------------------------------ dados
@@ -60,6 +83,7 @@ class GradeExcel {
       const semTotal = /%|PERC|COBERTURA|GIRO|PRAZO|DIAS|PRIORIDADE|M[EÉ]DI|UNIT|MODELOS/i.test(k);
       return { chave: k, titulo: k, tipo, inteiro, semTotal };
     });
+    this.aplicarOrdem();
     Object.keys(this.filtros).forEach(k => { if (!chaves.includes(k)) delete this.filtros[k]; });
     this.mostrar = this.op.porPagina;
     this.abertos = new Set();
@@ -107,17 +131,25 @@ class GradeExcel {
     const cab = this.colunas.map(c => {
       const f = this.filtros[c.chave] && this.filtros[c.chave].size;
       const seta = this.ordem && this.ordem.chave === c.chave ? (this.ordem.dir > 0 ? ' ↑' : ' ↓') : '';
-      return `<th class="th-filtro${f ? ' filtrada' : ''}${c.tipo === 'num' ? ' gx-num' : ''}"><span>${escHTML(c.titulo)}${seta}</span>
-        <button type="button" class="btn-filtro-col" onclick="${me}.abrirFiltro(event, ${escHTML(JSON.stringify(c.chave))})" title="Filtrar / ordenar">${f ? '⏷' : '▾'}</button></th>`;
+      const flex = this.op.colunasFlex;
+      const ch = escHTML(JSON.stringify(c.chave));
+      return `<th class="th-filtro${f ? ' filtrada' : ''}${c.tipo === 'num' ? ' gx-num' : ''}${flex ? ' gx-flex' : ''}"${flex ? ` draggable="true" data-chave="${escHTML(c.chave)}" title="Arraste para mudar a coluna de lugar"
+          ondragstart="${me}.arrastarInicio(event, ${ch})" ondragover="${me}.arrastarSobre(event)" ondragleave="this.classList.remove('gx-alvo-esq','gx-alvo-dir')" ondrop="${me}.soltar(event, ${ch})" ondragend="${me}.arrastarFim()"` : ''}><span>${escHTML(c.titulo)}${seta}</span>
+        <button type="button" class="btn-filtro-col" draggable="false" onclick="${me}.abrirFiltro(event, ${ch})" title="Filtrar / ordenar">${f ? '⏷' : '▾'}</button>${flex ? `<span class="gx-redim" title="Arraste para mudar a largura · duplo clique ajusta ao conteúdo" onpointerdown="${me}.redimInicio(event, ${ch})" ondblclick="${me}.autoAjustar(event, ${ch})"></span>` : ''}</th>`;
     }).join('');
+    const larg = this.op.colunasFlex ? this.layout.larguras || {} : {};
+    const fixo = this.op.colunasFlex && this.colunas.some(c => larg[c.chave]);
+    const colgroup = fixo ? `<colgroup>${det ? '<col style="width:30px">' : ''}${this.colunas.map(c => `<col data-chave="${escHTML(c.chave)}" style="width:${Math.round(larg[c.chave] || 140)}px">`).join('')}</colgroup>` : '';
+    const largTotal = fixo ? this.colunas.reduce((t, c) => t + (larg[c.chave] || 140), det ? 30 : 0) : 0;
     el.innerHTML = `
       <div class="gx-barra">
         <span class="gx-contador">Exibindo <b>${vis.length.toLocaleString('pt-BR')}</b> de ${this.linhas.length.toLocaleString('pt-BR')} registros${nFiltros ? ` · ${nFiltros} filtro(s)` : ''} · ${this.colunas.length} colunas</span>
         ${nFiltros || this.ordem ? `<button type="button" class="btn-secundario cfg-btn-pequeno" onclick="${me}.limparTudo()">✖ Limpar filtros</button>` : ''}
+        ${this.op.colunasFlex && ((this.layout.ordem || []).length || Object.keys(this.layout.larguras || {}).length) ? `<button type="button" class="btn-secundario cfg-btn-pequeno" onclick="${me}.layoutPadrao()" title="Volta a ordem e a largura das colunas para o padrão">↺ Colunas padrão</button>` : ''}
         <span class="ep-exportar">⬇ Exportar <button type="button" class="tv-link" onclick="${me}.exportar('xlsx')">Excel</button> · <button type="button" class="tv-link" onclick="${me}.exportar('csv')">CSV</button></span>
       </div>
       <div class="gx-rolagem">
-        <table class="gx-tabela">
+        <table class="gx-tabela${fixo ? ' gx-fixa' : ''}"${fixo ? ` style="width:${Math.round(largTotal)}px"` : ''}>${colgroup}
           <thead><tr>${det ? `<th class="gx-exp"><button type="button" class="gx-tri" onclick="${me}.alternarTodos()" title="Abrir / fechar todas as linhas mostradas">${todosAbertos ? '▼' : '▶'}</button></th>` : ''}${cab}</tr></thead>
           <tbody>${mostrar.map(l => {
             const i = idx.get(l), aberto = det && this.abertos.has(i);
@@ -131,6 +163,86 @@ class GradeExcel {
         </table>
       </div>
       ${vis.length > mostrar.length ? `<div class="gx-mais"><button type="button" class="btn-secundario cfg-btn-pequeno" onclick="${me}.mostrar += ${this.op.porPagina}; ${me}.renderizar()">Mostrar mais ${Math.min(this.op.porPagina, vis.length - mostrar.length)} (de ${(vis.length - mostrar.length).toLocaleString('pt-BR')} restantes)</button></div>` : ''}`;
+  }
+
+  // ------------------------------------------------------------ colunas: largura e ordem (colunasFlex)
+  /** Mede a largura atual de todas as colunas (para passar a tabela para larguras fixas). */
+  medirLarguras() {
+    const el = document.getElementById(this.id);
+    const ths = el ? [...el.querySelectorAll('thead th[data-chave]')] : [];
+    ths.forEach(th => { if (!this.layout.larguras[th.dataset.chave]) this.layout.larguras[th.dataset.chave] = th.getBoundingClientRect().width; });
+  }
+  redimInicio(ev, chave) {
+    ev.preventDefault(); ev.stopPropagation();
+    const th = ev.target.closest('th');
+    if (th) th.draggable = false;
+    const x0 = ev.clientX;
+    let col = null, tabela = null, w0 = 0, t0 = 0, ativo = false;
+    const comecar = () => {            // só passa a tabela para larguras fixas quando a borda é arrastada de verdade
+      ativo = true;
+      if (!this.colunas.some(c => this.layout.larguras[c.chave])) { this.medirLarguras(); this.renderizar(); }
+      const el = document.getElementById(this.id);
+      col = el.querySelector(`col[data-chave="${CSS.escape(chave)}"]`); tabela = el.querySelector('table.gx-tabela');
+      w0 = this.layout.larguras[chave] || 140; t0 = tabela ? tabela.getBoundingClientRect().width : 0;
+      document.body.classList.add('gx-redimensionando');
+    };
+    const mover = e => {
+      if (!ativo) { if (Math.abs(e.clientX - x0) < 3) return; comecar(); }
+      const w = Math.max(50, w0 + e.clientX - x0);
+      this.layout.larguras[chave] = w;
+      if (col) col.style.width = w + 'px';
+      if (tabela) tabela.style.width = (t0 + w - w0) + 'px';
+    };
+    const fim = () => {
+      document.removeEventListener('pointermove', mover); document.removeEventListener('pointerup', fim);
+      if (th) th.draggable = true;
+      if (!ativo) return;
+      document.body.classList.remove('gx-redimensionando');
+      this.salvarLayout(); this.renderizar();
+    };
+    document.addEventListener('pointermove', mover); document.addEventListener('pointerup', fim);
+  }
+  /** Duplo clique na borda: largura do maior texto da coluna (entre as linhas mostradas). */
+  autoAjustar(ev, chave) {
+    ev.preventDefault(); ev.stopPropagation();
+    const c = this.colunas.find(x => x.chave === chave);
+    if (!c) return;
+    const med = document.createElement('canvas').getContext('2d');
+    med.font = '12px system-ui, sans-serif';
+    const textos = [c.titulo, ...this.visiveis().slice(0, this.mostrar).map(l => this.texto(c, l))];
+    const w = Math.max(...textos.map(t => med.measureText(String(t)).width)) + (this.op.extra && this.op.extra[chave] ? 110 : 0) + 44;
+    if (!this.colunas.some(x => this.layout.larguras[x.chave])) this.medirLarguras();
+    this.layout.larguras[chave] = Math.min(600, Math.max(60, w));
+    this.salvarLayout(); this.renderizar();
+  }
+  arrastarInicio(ev, chave) {
+    this.arrastando = chave;
+    ev.dataTransfer.effectAllowed = 'move';
+    try { ev.dataTransfer.setData('text/plain', chave); } catch (e) { /* Firefox antigo */ }
+    ev.currentTarget.classList.add('gx-arrastando');
+  }
+  arrastarSobre(ev) {
+    if (!this.arrastando) return;
+    ev.preventDefault();
+    const th = ev.currentTarget, r = th.getBoundingClientRect(), dir = ev.clientX > r.left + r.width / 2;
+    th.classList.toggle('gx-alvo-dir', dir); th.classList.toggle('gx-alvo-esq', !dir);
+  }
+  soltar(ev, alvo) {
+    ev.preventDefault();
+    const de = this.arrastando;
+    this.arrastando = null;
+    if (!de || de === alvo) return this.renderizar();
+    const r = ev.currentTarget.getBoundingClientRect(), depois = ev.clientX > r.left + r.width / 2;
+    const ord = this.colunas.map(c => c.chave).filter(k => k !== de);
+    ord.splice(ord.indexOf(alvo) + (depois ? 1 : 0), 0, de);
+    this.layout.ordem = ord;
+    this.aplicarOrdem();
+    this.salvarLayout(); this.renderizar();
+  }
+  arrastarFim() {
+    this.arrastando = null;
+    const el = document.getElementById(this.id);
+    if (el) el.querySelectorAll('th.gx-arrastando, th.gx-alvo-esq, th.gx-alvo-dir').forEach(th => th.classList.remove('gx-arrastando', 'gx-alvo-esq', 'gx-alvo-dir'));
   }
 
   /** Triângulo ▶: abre/fecha o detalhe de uma linha (índice em this.linhas). */

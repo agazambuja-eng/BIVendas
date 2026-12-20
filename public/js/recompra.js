@@ -47,7 +47,7 @@ function rqCategoria(qtd) {
   const [b, p, o] = rq.faixas.map(v => Math.max(0, Number(v) || 0));
   return qtd >= o ? RQ_CATS[2] : qtd >= p ? RQ_CATS[1] : qtd >= b && qtd > 0 ? RQ_CATS[0] : '';
 }
-const rqGrade = new GradeExcel('rqGrade', { nomeArquivo: 're_compra', porPagina: 300,
+const rqGrade = new GradeExcel('rqGrade', { nomeArquivo: 're_compra', porPagina: 300, colunasFlex: true,
   extra: { PRODUTO: l => (typeof ppIcones === 'function' ? ppIcones(l.PRODUTO, l.GRIFE, l['CUSTO UNIT ULTIMA COMPRA']) : '') } });
 const rqEl = id => document.getElementById(id);
 const rqISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
