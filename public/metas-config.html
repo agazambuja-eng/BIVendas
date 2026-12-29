@@ -14,7 +14,7 @@
   </header>
   <nav class="submenu-config so-logado" id="submenuConfig"></nav>
 
-  <main class="acesso-conteudo so-logado metas-config">
+  <main class="acesso-conteudo so-logado metas-config mx-largo">
     <div class="usuarios-cabecalho"><h2>Metas por loja</h2></div>
     <p class="acesso-ajuda">Meta da loja e metas do vendedor (Bronze, Prata e Ouro, por turno) de cada mês comercial (26 a 25). É o mesmo cadastro do ⚙ dentro do BI.</p>
     <div id="modalConfigMetas" class="tabela-card metas-config-card">
@@ -33,6 +33,14 @@
               <label class="cfg-label">Crescimento % <input type="text" id="mcCrescimento" value="10" inputmode="decimal" onchange="mcAplicarGeral()"></label>
               <label class="cfg-label">Base de (ano anterior) <input type="date" id="mcBaseInicio"></label>
               <label class="cfg-label">Base até <input type="date" id="mcBaseFim"></label>
+              <label class="cfg-label">Arredondar valores
+                <select id="mcArredondar" onchange="mcRecalcularTodas()">
+                  <option value="0">Sem arredondar (centavos)</option>
+                  <option value="10">Para R$ 10</option>
+                  <option value="100" selected>Para R$ 100</option>
+                  <option value="1000">Para R$ 1.000</option>
+                </select>
+              </label>
               <div class="mc-faixas">
                 <label class="cfg-label">🥈 Prata = Bronze + % <input type="text" id="mcPctPrata" value="10" inputmode="decimal" onchange="mcAplicarFaixas()"></label>
                 <label class="cfg-label">🥇 Ouro = Bronze + % <input type="text" id="mcPctOuro" value="20" inputmode="decimal" onchange="mcAplicarFaixas()"></label>

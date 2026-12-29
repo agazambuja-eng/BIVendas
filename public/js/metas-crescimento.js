@@ -22,7 +22,10 @@ let mcExistentes = [];      // metas que já cruzam o período da meta
 function mcEl(id) { return document.getElementById(id); }
 function mcNum(v) { if (v === null || v === undefined || v === '') return 0; if (typeof v === 'number') return v; const n = parseFloat(String(v).replace(/[R$\s\u00a0%]/g, '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }
 function mcMoeda(v) { return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
-function mcArred(v) { return v > 0 ? Math.round(v / 100) * 100 : 0; }   // sugestões em centenas de R$
+/** Passo do arredondamento escolhido (0 = centavos). Arredonda para o múltiplo mais próximo. */
+function mcPasso() { const el = mcEl('mcArredondar'); return el ? Number(el.value) : 100; }
+function mcArred(v) { if (!(v > 0)) return 0; const p = mcPasso(); return p > 0 ? Math.round(v / p) * p : Math.round(v * 100) / 100; }
+function mcTextoPasso() { const p = mcPasso(); return p > 0 ? `múltiplo de ${mcMoeda(p).replace(',00', '')} mais próximo` : 'centavo'; }
 function mcIsoBR(iso) { const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; }
 /** Mesma data um ano antes (29/02 vira 28/02). */
 function mcAnoAnterior(iso) {
@@ -194,7 +197,7 @@ function mcRedesenhar() {
         <td rowspan="${l.temTurno ? 2 : 1}" class="mc-nome"><b>${l.codigo}</b> – ${escHTML(l.nome)}${exist}</td>
         <td rowspan="${l.temTurno ? 2 : 1}">${mcMoeda(l.base)}</td>
         <td rowspan="${l.temTurno ? 2 : 1}">${mcInput(i, 'cresc', String(l.cresc).replace('.', ','), 'mc-pct')}%</td>
-        <td rowspan="${l.temTurno ? 2 : 1}">${mcInput(i, 'meta', mcMoeda(l.meta))}</td>
+        <td rowspan="${l.temTurno ? 2 : 1}">${mcInput(i, 'meta', mcMoeda(l.meta))}${mcExato(l)}</td>
         <td class="mc-turno">${turnoT}${l.temTurno ? ` <small>${mcInput(i, 'pctT', 100 - l.pctManha, 'mc-pct mc-pct-turno', '% da meta da loja para a tarde')}%</small>` : ''}</td>
         <td>${qtd('T', l.nT)} <button type="button" class="mc-btn-vend" onclick="mcAbrirVendedores(${i})" title="Ver vendedores da loja">👥</button></td>
         ${faixas('T')}
@@ -218,12 +221,19 @@ function mcRedesenhar() {
     </table>
     </div>
     <div class="mc-rodape">
-      <small>Bronze = meta do turno ÷ vendedores do turno · Prata e Ouro = Bronze + % · valores arredondados em R$ 100. Mudar crescimento, meta, % ou vendedores recalcula as faixas da loja.</small>
+      <small><b>Regra:</b> meta da loja = vendido base × (1 + crescimento %), arredondada para o ${mcTextoPasso()} (ex.: ${mcMoeda(19875.14)} + 10% = ${mcMoeda(21862.65)} → ${mcMoeda(mcArred(21862.654))}). Bronze = meta do turno ÷ vendedores do turno; Prata e Ouro = Bronze + %, com o mesmo arredondamento. Mudar crescimento, meta, % ou vendedores recalcula as faixas da loja.</small>
       <div>
         <button type="button" class="btn-secundario cfg-btn-pequeno" onclick="mcRecalcularTodas()">↻ Recalcular sugestões</button>
         <button type="button" id="mcBtnSalvar" class="mc-btn-principal" onclick="mcSalvar()">💾 Salvar metas</button>
       </div>
     </div>`;
+}
+
+/** Valor exato (sem arredondar) embaixo da meta, quando diferente. */
+function mcExato(l) {
+  const exato = Math.round(l.base * (1 + l.cresc / 100) * 100) / 100;
+  return l.base > 0 && Math.abs(exato - l.meta) >= 0.01
+    ? `<div class="mc-exato" title="Vendido base × (1 + crescimento), antes de arredondar">exato ${mcMoeda(exato)}</div>` : '';
 }
 
 function mcListaVendedores(l) {
