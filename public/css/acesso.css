@@ -597,3 +597,46 @@ html:has(body.compras-escuro) { background: #080b1f; }
 .metas-config .mc-rodape { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .metas-config .mc-rodape small { color: #666; flex: 1 1 300px; }
 .metas-config .mc-rodape > div { display: flex; gap: 8px; }
+.metas-config .mc-btn-tour { background: #fff; border: 1px solid #9ec2ea; color: var(--azul); border-radius: 18px; padding: 6px 12px; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 13px; }
+
+/* Metas por crescimento: celular e tablet (cartões por loja) */
+.metas-config .mc-cartoes { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.metas-config .mc-cartao { background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 10px; }
+.metas-config .mc-cartao input[type=text] { width: 100%; box-sizing: border-box; padding: 7px 8px; border: 1px solid #c9d1da; border-radius: 6px; font-size: 14px; text-align: right; font-family: inherit; }
+.metas-config .mc-cartao input.mc-pct, .metas-config .mc-cartao input.mc-n { width: 56px; text-align: center; }
+.metas-config .mc-c-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.metas-config .mc-c-nome { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.metas-config .mc-c-nome input { width: 20px; height: 20px; flex: 0 0 auto; }
+.metas-config .mc-c-loja { display: grid; grid-template-columns: 1fr 72px 1fr; gap: 8px; margin-top: 8px; align-items: start; }
+.metas-config .mc-c-loja > * { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.metas-config .mc-c-loja span { color: #666; font-size: 11px; }
+.metas-config .mc-c-loja b { font-size: 14px; padding-top: 7px; }
+.metas-config .mc-c-turno { margin-top: 8px; padding: 8px; border-radius: 6px; background: #f8f9fa; }
+.metas-config .mc-c-turno.mc-manha { background: #fffbf0; }
+.metas-config .mc-c-turno-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 6px; }
+.metas-config .mc-c-turno-topo label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #555; }
+.metas-config .mc-c-faixas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.metas-config .mc-c-faixas label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #555; }
+.metas-config .mc-c-faixas input[type=text] { font-size: 13px; padding: 7px 5px; }
+.metas-config .mc-c-detalhe { margin-top: 8px; font-size: 12px; overflow-x: auto; }
+.metas-config .mc-c-total { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 13px; background: #fafbfc; }
+.metas-config .mc-cartao.mc-off { opacity: .75; }
+.metas-config .mc-btn-vend { min-width: 36px; min-height: 32px; }
+@media (max-width: 900px) {
+  .metas-config .mc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metas-config .mc-grid .mc-faixas { grid-column: 1 / -1; }
+  .metas-config .mc-rodape > div { width: 100%; }
+  .metas-config .mc-rodape > div button { flex: 1; min-height: 42px; }
+  .metas-config #mcBtnBuscar { width: 100%; min-height: 42px; }
+  .metas-config .mc-btn-abrir { width: 100%; min-height: 42px; }
+}
+@media (max-width: 480px) {
+  .metas-config .mc-grid { grid-template-columns: minmax(0, 1fr); }
+  .metas-config .mc-c-loja { grid-template-columns: 1fr 64px; }
+  .metas-config .mc-c-loja > :last-child { grid-column: 1 / -1; }
+  .metas-config .mc-c-faixas { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .metas-config .mc-c-faixas label { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .metas-config .mc-c-faixas input[type=text] { width: 62%; }
+  .metas-config-card { padding: 10px; }
+  .metas-config .mc-bloco { padding: 8px; }
+}

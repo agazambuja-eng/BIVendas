@@ -179,9 +179,70 @@ function mcInput(i, campo, valor, classe = 'mc-moeda', titulo = '') {
   return `<input type="text" class="${classe}" inputmode="decimal" value="${valor}" data-i="${i}" data-campo="${campo}" title="${titulo}" onchange="mcAlterou(this)">`;
 }
 
+/** Celular e tablet em pé: cartões por loja em vez da tabela larga. */
+const mcTelaEstreita = window.matchMedia('(max-width: 900px)');
+mcTelaEstreita.addEventListener('change', () => { if (mcLinhas.length) mcRedesenhar(); });
+
+function mcRodape() {
+  return `
+    <div class="mc-rodape">
+      <small><b>Regra:</b> meta da loja = vendido base × (1 + crescimento %), arredondada para o ${mcTextoPasso()} (ex.: ${mcMoeda(19875.14)} + 10% = ${mcMoeda(21862.65)} → ${mcMoeda(mcArred(21862.654))}). Bronze = meta do turno ÷ vendedores do turno; Prata e Ouro = Bronze + %, com o mesmo arredondamento. Mudar crescimento, meta, % ou vendedores recalcula as faixas da loja.</small>
+      <div>
+        <button type="button" class="btn-secundario cfg-btn-pequeno" onclick="mcRecalcularTodas()">↻ Recalcular sugestões</button>
+        <button type="button" id="mcBtnSalvar" class="mc-btn-principal" onclick="mcSalvar()">💾 Salvar metas</button>
+      </div>
+    </div>`;
+}
+
+function mcTotais() {
+  const base = mcLinhas.reduce((s, l) => s + l.base, 0);
+  const meta = mcLinhas.reduce((s, l) => s + (l.salvar || !l.existente ? l.meta : 0), 0);
+  const pct = base > 0 ? String(Math.round((meta / base - 1) * 1000) / 10).replace('.', ',') + '%' : '';
+  return { base, meta, pct };
+}
+
+function mcAvisoExistente(l) {
+  return l.existente
+    ? `<div class="mc-aviso">Já tem meta em ${mcIsoBR(l.existente.data_inicio)} a ${mcIsoBR(l.existente.data_fim)} (${mcMoeda(l.existente.valor_meta)}). Marque para substituir.</div>` : '';
+}
+
+function mcCartoes() {
+  const t = mcTotais();
+  const turno = (l, i, k) => {
+    const rot = !l.temTurno ? '👥 Vendedor (turno único)'
+      : k === 'T' ? `🌙 Tarde · ${mcInput(i, 'pctT', 100 - l.pctManha, 'mc-pct', '% da meta da loja para a tarde')}%`
+      : `☀️ Manhã · ${l.pctManha}%`;
+    return `
+      <div class="mc-c-turno ${k === 'M' ? 'mc-manha' : ''}">
+        <div class="mc-c-turno-topo"><span>${rot}</span><label>Vend. ${mcInput(i, 'n' + k, l['n' + k], 'mc-n', 'Quantidade de vendedores do turno')}</label></div>
+        <div class="mc-c-faixas">
+          ${[['b', '🥉 Bronze'], ['p', '🥈 Prata'], ['o', '🥇 Ouro']].map(([f, r]) => `<label>${r}${mcInput(i, k + f, l[k][f] ? mcMoeda(l[k][f]) : '')}</label>`).join('')}
+        </div>
+      </div>`;
+  };
+  return `<div class="mc-cartoes">${mcLinhas.map((l, i) => `
+    <div class="mc-cartao ${l.salvar ? '' : 'mc-off'}">
+      <div class="mc-c-topo">
+        <label class="mc-c-nome"><input type="checkbox" ${l.salvar ? 'checked' : ''} onchange="mcMarcar(${i}, this.checked)"> <span><b>${l.codigo}</b> – ${escHTML(l.nome)}</span></label>
+        <button type="button" class="mc-btn-vend" onclick="mcAbrirVendedores(${i})" title="Ver vendedores da loja">👥</button>
+      </div>
+      ${mcAvisoExistente(l)}
+      <div class="mc-c-loja">
+        <div><span>Vendido base</span><b>${mcMoeda(l.base)}</b></div>
+        <label><span>Cresc. %</span>${mcInput(i, 'cresc', String(l.cresc).replace('.', ','), 'mc-pct')}</label>
+        <label><span>Meta loja</span>${mcInput(i, 'meta', mcMoeda(l.meta))}${mcExato(l)}</label>
+      </div>
+      ${turno(l, i, 'T')}${l.temTurno ? turno(l, i, 'M') : ''}
+      ${l.aberta ? `<div class="mc-c-detalhe">${mcListaVendedores(l)}</div>` : ''}
+    </div>`).join('')}
+    <div class="mc-cartao mc-c-total"><span>Total</span><span>Base <b>${mcMoeda(t.base)}</b></span><span>Meta <b>${mcMoeda(t.meta)}</b> (${t.pct})</span></div>
+  </div>${mcRodape()}`;
+}
+
 function mcRedesenhar() {
   const alvo = mcEl('mcResultado');
   if (!mcLinhas.length) { alvo.innerHTML = ''; return; }
+  if (mcTelaEstreita.matches) { alvo.innerHTML = mcCartoes(); return; }
   const totBase = mcLinhas.reduce((s, l) => s + l.base, 0);
   const totMeta = mcLinhas.reduce((s, l) => s + (l.salvar || !l.existente ? l.meta : 0), 0);
   const linhas = mcLinhas.map((l, i) => {
@@ -220,13 +281,7 @@ function mcRedesenhar() {
       <tfoot><tr><td></td><td class="mc-nome">Total</td><td>${mcMoeda(totBase)}</td><td>${totBase > 0 ? String(Math.round((totMeta / totBase - 1) * 1000) / 10).replace('.', ',') + '%' : ''}</td><td>${mcMoeda(totMeta)}</td><td colspan="5"></td></tr></tfoot>
     </table>
     </div>
-    <div class="mc-rodape">
-      <small><b>Regra:</b> meta da loja = vendido base × (1 + crescimento %), arredondada para o ${mcTextoPasso()} (ex.: ${mcMoeda(19875.14)} + 10% = ${mcMoeda(21862.65)} → ${mcMoeda(mcArred(21862.654))}). Bronze = meta do turno ÷ vendedores do turno; Prata e Ouro = Bronze + %, com o mesmo arredondamento. Mudar crescimento, meta, % ou vendedores recalcula as faixas da loja.</small>
-      <div>
-        <button type="button" class="btn-secundario cfg-btn-pequeno" onclick="mcRecalcularTodas()">↻ Recalcular sugestões</button>
-        <button type="button" id="mcBtnSalvar" class="mc-btn-principal" onclick="mcSalvar()">💾 Salvar metas</button>
-      </div>
-    </div>`;
+    ${mcRodape()}`;
 }
 
 /** Valor exato (sem arredondar) embaixo da meta, quando diferente. */
@@ -318,3 +373,55 @@ async function mcSalvar() {
   if (erros.length) mcMsg('Algumas metas não foram gravadas:<br>' + erros.map(escHTML).join('<br>'), 'erro');
   else mcMsg(`${marcadas.length} meta(s) gravada(s). Confira na lista abaixo.`, 'ok');
 }
+
+// ---------------------------------------------------------------- tour da página
+const MC_TOUR_VERSAO = 1;
+const mcTourChave = () => `metas_tour_${(typeof perfilAtual !== 'undefined' && perfilAtual && perfilAtual.id) || 'anon'}`;
+function mcTourVisto() { try { return Number(localStorage.getItem(mcTourChave()) || 0) >= MC_TOUR_VERSAO; } catch (e) { return true; } }
+function mcTourMarcar() { try { localStorage.setItem(mcTourChave(), String(MC_TOUR_VERSAO)); } catch (e) { /* sem storage */ } }
+const mcLabelDe = id => () => { const e = mcEl(id); return e && e.closest('label'); };
+const mcPrimeiro = sel => () => document.querySelector(sel);
+
+function mcTourPassos() {
+  const podeGerar = mcEl('mcBloco') && mcEl('mcBloco').style.display !== 'none';
+  const abrirGeracao = () => { if (mcEl('mcArea').style.display === 'none') mcAlternar(); };
+  const temResultado = () => mcLinhas.length > 0;
+  const cel = window.matchMedia('(max-width: 640px)').matches;
+  const passos = [
+    { titulo: '🎯 Metas por loja', texto: `Aqui você cadastra a meta de cada loja e as metas do vendedor (🥉 Bronze, 🥈 Prata, 🥇 Ouro). ${cel ? 'Deslize o painel ou use os botões.' : 'Use os botões ou as setas ← → do teclado.'}` }
+  ];
+  if (podeGerar) {
+    passos.push(
+      { alvo: '#mcBtnAbrir', titulo: '📈 Gerar por crescimento', texto: 'O jeito rápido: o BI busca o que cada loja vendeu no ano anterior e aplica o crescimento em todas as lojas de uma vez.', antes: abrirGeracao },
+      { alvo: mcLabelDe('mcMetaInicio'), titulo: '📅 Período da meta', texto: 'Já vem no mês comercial (26 a 25). Ao mudar, o <b>período base</b> acompanha: as mesmas datas do ano anterior.' },
+      { alvo: mcLabelDe('mcBaseInicio'), titulo: '🗓️ Período base', texto: 'De onde vêm as vendas usadas no cálculo. Pode trocar, por exemplo, para o mês anterior.' },
+      { alvo: mcLabelDe('mcCrescimento'), titulo: '📈 Crescimento %', texto: 'Vale para todas as lojas. Depois da busca, cada loja pode ter o seu.' },
+      { alvo: mcLabelDe('mcArredondar'), titulo: '🔢 Arredondar', texto: 'Arredonda as metas para o múltiplo mais próximo (R$ 10, R$ 100 ou R$ 1.000) ou deixa nos centavos. O valor exato aparece embaixo da meta.' },
+      { alvo: '.mc-faixas', titulo: '🥈🥇 Prata e Ouro', texto: 'Quanto a Prata e o Ouro ficam acima do Bronze (padrão +10% e +20%).' },
+      { alvo: '#mcBtnBuscar', titulo: '🔎 Buscar', texto: 'Busca as vendas do período base de todas as suas lojas (valor líquido, com devoluções, igual à aba Metas).' }
+    );
+    if (temResultado()) {
+      const estreita = mcTelaEstreita.matches;
+      passos.push(
+        { alvo: estreita ? mcPrimeiro('.mc-cartao') : mcPrimeiro('.mc-tabela tbody tr'), titulo: '🏬 Cada loja', texto: 'Marque as lojas que serão salvas. Lojas que já têm meta no período vêm desmarcadas: marcando, a meta é <b>substituída</b>.' },
+        { alvo: mcPrimeiro('[data-campo="meta"]'), titulo: '💰 Meta da loja', texto: 'Vendido base × (1 + crescimento). Pode digitar outra meta: o % se ajusta sozinho.' },
+        { alvo: mcPrimeiro('[data-campo="nT"]'), titulo: '👥 Vendedores', texto: 'Quantidade de vendedores do turno, vinda do cadastro (pode alterar). O botão 👥 mostra quem são, quanto venderam no ano anterior e leva ao cadastro para incluir ou mudar loja e turno. Depois use <b>↻ Atualizar do cadastro</b>.' },
+        { alvo: mcPrimeiro('[data-campo="Tb"]'), titulo: '🥉 Faixas do vendedor', texto: 'Bronze = meta do turno ÷ vendedores. Lojas com manhã e tarde dividem a meta pelo que cada turno vendeu. Tudo editável.' },
+        { alvo: '#mcBtnSalvar', titulo: '💾 Salvar', texto: 'Grava as lojas marcadas. Confira o resultado na lista do mês, mais abaixo.' }
+      );
+    } else {
+      passos.push({ titulo: '👉 Depois da busca', texto: 'Aparece uma linha por loja com meta, vendedores e faixas para conferir e salvar. Toque em ❓ de novo depois da busca para ver essa parte.' });
+    }
+  }
+  passos.push(
+    { alvo: '#cfgFormMetas', titulo: '✏️ Incluir uma meta', texto: 'Para cadastrar ou ajustar uma loja por vez. Deixe a meta da manhã vazia se a loja não separa por turno.' },
+    { alvo: mcLabelDe('cfgFiltroCompetencia'), titulo: '📋 Metas do mês', texto: 'Escolha o mês para ver as metas cadastradas. Use ✏️ para alterar, 🗑️ para excluir e <b>Copiar do mês anterior</b> para repetir as metas.' }
+  );
+  return passos;
+}
+
+function mcTourIniciar() {
+  if (typeof Tour === 'undefined') return;
+  Tour.iniciar(mcTourPassos(), { aoTerminar: mcTourMarcar });
+}
+function mcTourAoCarregar() { if (!mcTourVisto()) setTimeout(() => { if (!Tour.ativo()) mcTourIniciar(); }, 700); }

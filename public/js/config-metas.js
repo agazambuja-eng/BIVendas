@@ -398,6 +398,8 @@ async function cfgCopiarMesAnterior() {
 
 // Fecha com ESC
 document.addEventListener('keydown', e => {
+  // Na página Configurações › Metas não há modal para fechar; Esc durante o tour só fecha o tour
+  if (document.body.classList.contains('acesso-pagina') || (typeof Tour !== 'undefined' && Tour.ativo())) return;
   const modal = cfgEl('modalConfigMetas');
   if (e.key === 'Escape' && modal && modal.style.display === 'flex') fecharConfigMetas();
 });
