@@ -18,6 +18,7 @@
 let mcLinhas = [];          // uma por loja
 let mcVendedores = [];      // cadastro de vendedores ativos
 let mcExistentes = [];      // metas que já cruzam o período da meta
+let mcUltimasTurno = {};    // loja → meta mais recente com manhã e tarde (proporção entre turnos)
 
 function mcEl(id) { return document.getElementById(id); }
 function mcNum(v) { if (v === null || v === undefined || v === '') return 0; if (typeof v === 'number') return v; const n = parseFloat(String(v).replace(/[R$\s\u00a0%]/g, '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }
@@ -74,19 +75,24 @@ async function mcBuscar() {
   btn.disabled = true; btn.textContent = 'Buscando vendas...';
   mcEl('mcResultado').innerHTML = '<div class="mc-carregando">Buscando as vendas de ' + mcIsoBR(baseIni) + ' a ' + mcIsoBR(baseFim) + '...</div>';
   try {
-    const [resp, respVend, respMetas] = await Promise.all([
+    const [resp, respVend, respMetas, respUlt] = await Promise.all([
       fetchAutenticado('/consulta', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ DATAINICIAL: mcIsoBR(baseIni), DATAFINAL: mcIsoBR(baseFim), LOJAS: lojas.map(l => l.id).join(','), TIPODATA: 'VENDA', TIPOVENDA: '', DEVOLUCOES: true })
       }),
       metasClient.from('vendedores').select('codigo, nome, loja_codigo, turno, ativo').eq('ativo', true),
-      metasClient.from('metas_loja').select('*').lte('data_inicio', metaFim).gte('data_fim', metaIni)
+      metasClient.from('metas_loja').select('*').lte('data_inicio', metaFim).gte('data_fim', metaIni),
+      metasClient.from('metas_loja').select('codigo, data_inicio, data_fim, valor_meta_bronze, valor_meta_manha_bronze')
+        .gt('valor_meta_bronze', 0).gt('valor_meta_manha_bronze', 0).lte('data_inicio', metaFim)
+        .order('data_fim', { ascending: false }).limit(500)
     ]);
     if (!resp.ok) { const c = await resp.json().catch(() => ({})); throw new Error(c.error || `Erro ${resp.status} ao buscar as vendas`); }
     const dados = await resp.json();
     if (!Array.isArray(dados)) throw new Error('A API de vendas não devolveu uma lista.');
     mcVendedores = respVend.error ? [] : (respVend.data || []);
     mcExistentes = respMetas.error ? [] : (respMetas.data || []);
+    mcUltimasTurno = {};
+    (respUlt.error ? [] : (respUlt.data || [])).forEach(m => { const c = Number(m.codigo); if (!mcUltimasTurno[c]) mcUltimasTurno[c] = m; });
     mcMontarLinhas(lojas, dados);
     mcRedesenhar();
     mcMsg(respVend.error ? 'Cadastro de vendedores indisponível: informe a quantidade de vendedores à mão.' : '', respVend.error ? 'info' : 'info');
@@ -143,9 +149,28 @@ function mcAplicarCadastro(l) {
     if (t === 'M') vendaM += v.valor; else if (t === 'T') vendaT += v.valor;
   });
   l.temTurno = nM > 0;
-  l.pctManha = l.temTurno ? Math.round((vendaM + vendaT) > 0 ? vendaM / (vendaM + vendaT) * 100 : nM / (nM + nT) * 100) : 0;
   l.nT = l.temTurno ? nT : l.vendLoja.length;
   l.nM = nM;
+  // Proporção manhã × tarde POR VENDEDOR da meta mais recente da loja (ex.: Bronze manhã 100 mil e
+  // tarde 95 mil → cada vendedor da manhã vale 1,05 vendedor da tarde). Sem meta anterior com os
+  // dois turnos, divide pela venda de cada turno no período base.
+  const ult = mcUltimasTurno[l.codigo];
+  l.razao = ult ? mcNum(ult.valor_meta_manha_bronze) / mcNum(ult.valor_meta_bronze) : null;
+  l.origemTurno = ult
+    ? `pela meta de ${mcIsoBR(ult.data_inicio)} a ${mcIsoBR(ult.data_fim)}: Bronze manhã ${mcMoeda(ult.valor_meta_manha_bronze)} × tarde ${mcMoeda(ult.valor_meta_bronze)}`
+    : ((vendaM + vendaT) > 0 ? 'pela venda de cada turno no período base' : 'pela quantidade de vendedores');
+  l.vendaTurnos = { M: vendaM, T: vendaT };
+  mcDividirTurnos(l);
+}
+
+/** % da meta da loja para a manhã, pela proporção por vendedor (ou pela venda/quantidade de cada turno). */
+function mcDividirTurnos(l) {
+  if (!l.temTurno) { l.pctManha = 0; return; }
+  const { M, T } = l.vendaTurnos || { M: 0, T: 0 };
+  const pct = l.razao && (l.nT + l.nM) > 0 ? l.razao * l.nM / (l.nT + l.razao * l.nM) * 100
+    : (M + T) > 0 ? M / (M + T) * 100
+    : (l.nT + l.nM) > 0 ? l.nM / (l.nT + l.nM) * 100 : 50;
+  l.pctManha = Math.round(pct * 10) / 10;
 }
 
 /** Releu o cadastro de vendedores (depois de incluir ou mudar turno/loja): refaz vendedores e faixas. */
@@ -186,7 +211,7 @@ mcTelaEstreita.addEventListener('change', () => { if (mcLinhas.length) mcRedesen
 function mcRodape() {
   return `
     <div class="mc-rodape">
-      <small><b>Regra:</b> meta da loja = vendido base × (1 + crescimento %), arredondada para o ${mcTextoPasso()} (ex.: ${mcMoeda(19875.14)} + 10% = ${mcMoeda(21862.65)} → ${mcMoeda(mcArred(21862.654))}). Bronze = meta do turno ÷ vendedores do turno; Prata e Ouro = Bronze + %, com o mesmo arredondamento. Mudar crescimento, meta, % ou vendedores recalcula as faixas da loja.</small>
+      <small><b>Regra:</b> meta da loja = vendido base × (1 + crescimento %), arredondada para o ${mcTextoPasso()} (ex.: ${mcMoeda(19875.14)} + 10% = ${mcMoeda(21862.65)} → ${mcMoeda(mcArred(21862.654))}). Lojas com manhã e tarde: a meta é dividida entre os turnos mantendo a proporção por vendedor da última meta da loja (ex.: Bronze manhã 5% acima da tarde); sem meta anterior, pela venda de cada turno. Bronze = meta do turno ÷ vendedores do turno; Prata e Ouro = Bronze + %, com o mesmo arredondamento. Mudar crescimento, meta, % ou vendedores recalcula as faixas da loja.</small>
       <div>
         <button type="button" class="btn-secundario cfg-btn-pequeno" onclick="mcRecalcularTodas()">↻ Recalcular sugestões</button>
         <button type="button" id="mcBtnSalvar" class="mc-btn-principal" onclick="mcSalvar()">💾 Salvar metas</button>
@@ -210,8 +235,8 @@ function mcCartoes() {
   const t = mcTotais();
   const turno = (l, i, k) => {
     const rot = !l.temTurno ? '👥 Vendedor (turno único)'
-      : k === 'T' ? `🌙 Tarde · ${mcInput(i, 'pctT', 100 - l.pctManha, 'mc-pct', '% da meta da loja para a tarde')}%`
-      : `☀️ Manhã · ${l.pctManha}%`;
+      : k === 'T' ? `🌙 Tarde · ${mcInput(i, 'pctT', Math.round(100 - l.pctManha), 'mc-pct', '% da meta da loja para a tarde')}%`
+      : `☀️ Manhã · ${Math.round(l.pctManha)}% <small class="mc-origem">${escHTML(l.origemTurno)}</small>`;
     return `
       <div class="mc-c-turno ${k === 'M' ? 'mc-manha' : ''}">
         <div class="mc-c-turno-topo"><span>${rot}</span><label>Vend. ${mcInput(i, 'n' + k, l['n' + k], 'mc-n', 'Quantidade de vendedores do turno')}</label></div>
@@ -259,12 +284,12 @@ function mcRedesenhar() {
         <td rowspan="${l.temTurno ? 2 : 1}">${mcMoeda(l.base)}</td>
         <td rowspan="${l.temTurno ? 2 : 1}">${mcInput(i, 'cresc', String(l.cresc).replace('.', ','), 'mc-pct')}%</td>
         <td rowspan="${l.temTurno ? 2 : 1}">${mcInput(i, 'meta', mcMoeda(l.meta))}${mcExato(l)}</td>
-        <td class="mc-turno">${turnoT}${l.temTurno ? ` <small>${mcInput(i, 'pctT', 100 - l.pctManha, 'mc-pct mc-pct-turno', '% da meta da loja para a tarde')}%</small>` : ''}</td>
+        <td class="mc-turno">${turnoT}${l.temTurno ? ` <small>${mcInput(i, 'pctT', Math.round(100 - l.pctManha), 'mc-pct mc-pct-turno', '% da meta da loja para a tarde')}%</small>` : ''}</td>
         <td>${qtd('T', l.nT)} <button type="button" class="mc-btn-vend" onclick="mcAbrirVendedores(${i})" title="Ver vendedores da loja">👥</button></td>
         ${faixas('T')}
       </tr>
       ${l.temTurno ? `<tr class="mc-loja mc-manha ${l.salvar ? '' : 'mc-off'}">
-        <td class="mc-turno">☀️ Manhã <small>${l.pctManha}%</small></td>
+        <td class="mc-turno" title="Divisão ${escHTML(l.origemTurno)}">☀️ Manhã <small>${Math.round(l.pctManha)}%</small> <span class="mc-info">ⓘ</span></td>
         <td>${qtd('M', l.nM)}</td>
         ${faixas('M')}
       </tr>` : ''}
@@ -317,8 +342,8 @@ function mcAlterou(campo) {
   const v = mcNum(campo.value);
   if (c === 'cresc') { l.cresc = v; mcRecalcular(l, 'cresc'); }
   else if (c === 'meta') { l.meta = v; mcRecalcular(l, 'meta'); }
-  else if (c === 'pctT') { l.pctManha = Math.max(0, Math.min(100, 100 - v)); mcRecalcular(l, 'turno'); }
-  else if (c === 'nT' || c === 'nM') { l[c] = Math.max(0, Math.round(v)); mcRecalcular(l, 'turno'); }
+  else if (c === 'pctT') { l.pctManha = Math.max(0, Math.min(100, 100 - v)); l.razao = null; l.vendaTurnos = { M: 0, T: 0 }; l.origemTurno = 'digitada'; mcRecalcular(l, 'turno'); }
+  else if (c === 'nT' || c === 'nM') { l[c] = Math.max(0, Math.round(v)); if (l.origemTurno !== 'digitada') mcDividirTurnos(l); mcRecalcular(l, 'turno'); }
   else { l[c[0]][c[1]] = v; }   // Tb, Tp, To, Mb, Mp, Mo: valor digitado vale
   mcRedesenhar();
 }
