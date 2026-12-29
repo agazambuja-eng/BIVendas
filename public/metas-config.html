@@ -6,6 +6,7 @@
   <title>Metas · BI Vendas</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="/css/acesso.css">
+  <link rel="stylesheet" href="/css/tour.css">
 </head>
 <body class="acesso-pagina">
   <header class="acesso-topo so-logado">
@@ -15,7 +16,7 @@
   <nav class="submenu-config so-logado" id="submenuConfig"></nav>
 
   <main class="acesso-conteudo so-logado metas-config mx-largo">
-    <div class="usuarios-cabecalho"><h2>Metas por loja</h2></div>
+    <div class="usuarios-cabecalho"><h2>Metas por loja</h2><button type="button" class="mc-btn-tour" onclick="mcTourIniciar()" title="Tour guiado desta página">❓ Como usar</button></div>
     <p class="acesso-ajuda">Meta da loja e metas do vendedor (Bronze, Prata e Ouro, por turno) de cada mês comercial (26 a 25). É o mesmo cadastro do ⚙ dentro do BI.</p>
     <div id="modalConfigMetas" class="tabela-card metas-config-card">
       <div id="cfgMetasMensagem" class="cfg-mensagem" style="display: none;"></div>
@@ -111,6 +112,7 @@
   <script src="/js/periodo-comercial.js"></script>
   <script src="/js/metas-config.js"></script>
   <script src="/js/config-metas.js"></script>
+  <script src="/js/tour.js"></script>
   <script src="/js/metas-crescimento.js"></script>
   <script>
     (async () => {
@@ -120,6 +122,7 @@
       if (!podeConfigMetas()) { location.replace('/inicio.html?semAcesso=criar_metas'); return; }
       await abrirConfigMetas();
       if (temPermissao('criar_metas')) document.getElementById('mcBloco').style.display = '';
+      mcTourAoCarregar();
     })();
   </script>
 </body>
