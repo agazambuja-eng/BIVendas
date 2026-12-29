@@ -20,8 +20,8 @@ let mcVendedores = [];      // cadastro de vendedores ativos
 let mcExistentes = [];      // metas que já cruzam o período da meta
 
 function mcEl(id) { return document.getElementById(id); }
-function mcNum(v) { if (v === null || v === undefined || v === '') return 0; if (typeof v === 'number') return v; const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }
-function mcMoeda(v) { return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }); }
+function mcNum(v) { if (v === null || v === undefined || v === '') return 0; if (typeof v === 'number') return v; const n = parseFloat(String(v).replace(/[R$\s\u00a0%]/g, '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }
+function mcMoeda(v) { return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
 function mcArred(v) { return v > 0 ? Math.round(v / 100) * 100 : 0; }   // sugestões em centenas de R$
 function mcIsoBR(iso) { const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; }
 /** Mesma data um ano antes (29/02 vira 28/02). */
@@ -108,39 +108,51 @@ function mcMontarLinhas(lojas, dados) {
     const nomeV = String(item.VENDEDOR || 'SEM VENDEDOR').trim().toUpperCase();
     l.vend[nomeV] = (l.vend[nomeV] || 0) + v;
   });
-  const turnoDe = {};
-  mcVendedores.forEach(v => { turnoDe[Number(v.codigo)] = v.turno === 'M' ? 'M' : 'T'; });
   const cresc = mcNum(mcEl('mcCrescimento').value);
-
   mcLinhas = lojas.map(loja => {
     const cod = Number(loja.id);
     const base = porLoja[cod] || { total: 0, vend: {} };
-    const vendLoja = mcVendedores.filter(v => Number(v.loja_codigo) === cod);
-    const nM = vendLoja.filter(v => v.turno === 'M').length;
-    const nT = vendLoja.length - nM;
-    // venda do período base por turno, pelo turno ATUAL de cada vendedor no cadastro
-    let vendaM = 0, vendaT = 0;
-    const vendedoresBase = Object.entries(base.vend).map(([nome, valor]) => {
-      const t = turnoDe[mcCodigo(nome)] || null;
-      if (t === 'M') vendaM += valor; else if (t === 'T') vendaT += valor;
-      return { nome, valor, turno: t };
-    }).sort((a, b) => b.valor - a.valor);
-    const temTurno = nM > 0;
-    const pctManha = temTurno
-      ? ((vendaM + vendaT) > 0 ? vendaM / (vendaM + vendaT) * 100 : nM / (nM + nT) * 100)
-      : 0;
     const existente = mcExistentes.find(m => Number(m.codigo) === cod) || null;
     const linha = {
       codigo: cod, nome: cfgNomeLoja(loja) || (existente && existente.descricao) || `Loja ${cod}`,
-      base: base.total, cresc, meta: 0, temTurno, pctManha: Math.round(pctManha),
-      nT: temTurno ? nT : vendLoja.length, nM,
-      vendLoja, vendedoresBase, existente,
+      base: base.total, cresc, meta: 0, existente,
+      vendedoresBase: Object.entries(base.vend).map(([nome, valor]) => ({ nome, valor })).sort((a, b) => b.valor - a.valor),
       salvar: base.total > 0 && !existente, aberta: false,
       T: { b: 0, p: 0, o: 0 }, M: { b: 0, p: 0, o: 0 }
     };
+    mcAplicarCadastro(linha);
     mcRecalcular(linha, 'cresc');
     return linha;
   });
+}
+
+/** Vendedores, turnos e divisão manhã/tarde da loja a partir do cadastro de vendedores. */
+function mcAplicarCadastro(l) {
+  const turnoDe = {};
+  mcVendedores.forEach(v => { turnoDe[Number(v.codigo)] = v.turno === 'M' ? 'M' : 'T'; });
+  l.vendLoja = mcVendedores.filter(v => Number(v.loja_codigo) === l.codigo);
+  const nM = l.vendLoja.filter(v => v.turno === 'M').length;
+  const nT = l.vendLoja.length - nM;
+  // venda do período base por turno, pelo turno ATUAL de cada vendedor no cadastro
+  let vendaM = 0, vendaT = 0;
+  l.vendedoresBase.forEach(v => {
+    const t = turnoDe[mcCodigo(v.nome)] || null;
+    if (t === 'M') vendaM += v.valor; else if (t === 'T') vendaT += v.valor;
+  });
+  l.temTurno = nM > 0;
+  l.pctManha = l.temTurno ? Math.round((vendaM + vendaT) > 0 ? vendaM / (vendaM + vendaT) * 100 : nM / (nM + nT) * 100) : 0;
+  l.nT = l.temTurno ? nT : l.vendLoja.length;
+  l.nM = nM;
+}
+
+/** Releu o cadastro de vendedores (depois de incluir ou mudar turno/loja): refaz vendedores e faixas. */
+async function mcAtualizarVendedores() {
+  const r = await metasClient.from('vendedores').select('codigo, nome, loja_codigo, turno, ativo').eq('ativo', true);
+  if (r.error) return mcMsg('Não foi possível ler o cadastro de vendedores: ' + escHTML(r.error.message), 'erro');
+  mcVendedores = r.data || [];
+  mcLinhas.forEach(l => { mcAplicarCadastro(l); mcRecalcular(l, 'turno'); });
+  mcRedesenhar();
+  mcMsg('Vendedores atualizados do cadastro. As faixas Bronze/Prata/Ouro foram recalculadas.', 'ok');
 }
 
 /** Recalcula a partir do campo alterado: cresc → meta → turnos → faixas. */
@@ -171,7 +183,7 @@ function mcRedesenhar() {
   const totMeta = mcLinhas.reduce((s, l) => s + (l.salvar || !l.existente ? l.meta : 0), 0);
   const linhas = mcLinhas.map((l, i) => {
     const exist = l.existente
-      ? `<div class="mc-aviso">Já tem meta em ${mcIsoBR(l.existente.data_inicio)} a ${mcIsoBR(l.existente.data_fim)} (R$ ${mcMoeda(l.existente.valor_meta)}). Marque para substituir.</div>` : '';
+      ? `<div class="mc-aviso">Já tem meta em ${mcIsoBR(l.existente.data_inicio)} a ${mcIsoBR(l.existente.data_fim)} (${mcMoeda(l.existente.valor_meta)}). Marque para substituir.</div>` : '';
     const turnoT = l.temTurno ? '🌙 Tarde' : 'Único';
     const qtd = (t, n) => `<span class="mc-qtd">${mcInput(i, 'n' + t, n, 'mc-n', 'Quantidade de vendedores do turno (vem do cadastro; pode alterar)')}</span>`;
     const faixas = (t) => ['b', 'p', 'o'].map(k => `<td>${mcInput(i, t + k, l[t][k] ? mcMoeda(l[t][k]) : '')}</td>`).join('');
@@ -219,15 +231,15 @@ function mcListaVendedores(l) {
   l.vendedoresBase.forEach(v => { const c = mcCodigo(v.nome); if (c !== null) vendidoPorCodigo[c] = v.valor; });
   const cad = l.vendLoja.slice().sort((a, b) => (a.turno || 'T').localeCompare(b.turno || 'T') || String(a.nome).localeCompare(String(b.nome)));
   const linhasCad = cad.length
-    ? cad.map(v => `<tr><td>${v.turno === 'M' ? '☀️ Manhã' : '🌙 Tarde'}</td><td>${Number(v.codigo)} – ${escHTML(v.nome)}</td><td>${vendidoPorCodigo[Number(v.codigo)] !== undefined ? 'R$ ' + mcMoeda(vendidoPorCodigo[Number(v.codigo)]) : '<span class="mc-cinza">não vendeu no período base</span>'}</td></tr>`).join('')
+    ? cad.map(v => `<tr><td>${v.turno === 'M' ? '☀️ Manhã' : '🌙 Tarde'}</td><td>${Number(v.codigo)} – ${escHTML(v.nome)}</td><td>${vendidoPorCodigo[Number(v.codigo)] !== undefined ? mcMoeda(vendidoPorCodigo[Number(v.codigo)]) : '<span class="mc-cinza">não vendeu no período base</span>'}</td></tr>`).join('')
     : '<tr><td colspan="3" class="mc-cinza">Nenhum vendedor ativo desta loja no cadastro.</td></tr>';
   const codCad = new Set(cad.map(v => Number(v.codigo)));
   const fora = l.vendedoresBase.filter(v => !codCad.has(mcCodigo(v.nome)));
   return `
     <div class="mc-vendedores">
-      <div><b>Vendedores ativos no cadastro</b> · <a href="/vendedores.html" target="_blank" rel="noopener">abrir cadastro de vendedores</a></div>
+      <div><b>Vendedores ativos no cadastro</b> · <a href="/vendedores.html" target="_blank" rel="noopener">abrir cadastro de vendedores</a> (nova aba: inclua o vendedor ou mude loja e turno) · <button type="button" class="btn-secundario cfg-btn-pequeno" onclick="mcAtualizarVendedores()">↻ Atualizar do cadastro</button></div>
       <table><thead><tr><th>Turno</th><th>Vendedor</th><th>Vendeu no período base</th></tr></thead><tbody>${linhasCad}</tbody></table>
-      ${fora.length ? `<div class="mc-cinza" style="margin-top:6px;">Também venderam no período base (fora do cadastro desta loja): ${fora.map(v => `${escHTML(v.nome)} (R$ ${mcMoeda(v.valor)})`).join(' · ')}</div>` : ''}
+      ${fora.length ? `<div class="mc-cinza" style="margin-top:6px;">Também venderam no período base (fora do cadastro desta loja): ${fora.map(v => `${escHTML(v.nome)} (${mcMoeda(v.valor)})`).join(' · ')}</div>` : ''}
     </div>`;
 }
 

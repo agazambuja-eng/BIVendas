@@ -578,7 +578,7 @@ html:has(body.compras-escuro) { background: #080b1f; }
 .metas-config .mc-tabela .mc-nome, .metas-config .mc-tabela .mc-turno { text-align: left; }
 .metas-config .mc-tabela td.mc-nome { white-space: normal; min-width: 180px; }
 .metas-config .mc-tabela tfoot td { font-weight: 700; background: #fafbfc; }
-.metas-config .mc-tabela input { width: 82px; padding: 4px 5px; box-sizing: border-box; border: 1px solid #c9d1da; border-radius: 4px; font-size: 12px; text-align: right; font-family: inherit; }
+.metas-config .mc-tabela input { width: 118px; padding: 4px 5px; box-sizing: border-box; border: 1px solid #c9d1da; border-radius: 4px; font-size: 12px; text-align: right; font-family: inherit; }
 .metas-config .mc-tabela input.mc-pct { width: 44px; }
 .metas-config .mc-tabela input.mc-n { width: 38px; text-align: center; }
 .metas-config .mc-tabela input[type=checkbox] { width: auto; }
