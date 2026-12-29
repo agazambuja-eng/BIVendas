@@ -23,6 +23,28 @@
       <!-- Cadastro de metas -->
       <div id="cfgAreaMetas" style="display: none; flex-direction: column; gap: 14px;">
 
+        <div class="mc-bloco" id="mcBloco" style="display: none;">
+          <button type="button" id="mcBtnAbrir" class="mc-btn-abrir" onclick="mcAlternar()">📈 Gerar metas por crescimento</button>
+          <div id="mcArea" style="display: none;">
+            <p class="mc-ajuda">Busca o que cada loja vendeu no período base (líquido, com devoluções) e aplica o crescimento. As metas do vendedor são sugeridas por turno e podem ser ajustadas antes de salvar.</p>
+            <div class="cfg-grid mc-grid">
+              <label class="cfg-label">Meta de <input type="date" id="mcMetaInicio" onchange="mcBaseDoPeriodo()"></label>
+              <label class="cfg-label">Meta até <input type="date" id="mcMetaFim" onchange="mcBaseDoPeriodo()"></label>
+              <label class="cfg-label">Crescimento % <input type="text" id="mcCrescimento" value="10" inputmode="decimal" onchange="mcAplicarGeral()"></label>
+              <label class="cfg-label">Base de (ano anterior) <input type="date" id="mcBaseInicio"></label>
+              <label class="cfg-label">Base até <input type="date" id="mcBaseFim"></label>
+              <div class="mc-faixas">
+                <label class="cfg-label">🥈 Prata = Bronze + % <input type="text" id="mcPctPrata" value="10" inputmode="decimal" onchange="mcAplicarFaixas()"></label>
+                <label class="cfg-label">🥇 Ouro = Bronze + % <input type="text" id="mcPctOuro" value="20" inputmode="decimal" onchange="mcAplicarFaixas()"></label>
+              </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
+              <button type="button" id="mcBtnBuscar" class="mc-btn-principal" onclick="mcBuscar()">Buscar vendas do período base</button>
+            </div>
+            <div id="mcResultado"></div>
+          </div>
+        </div>
+
         <form class="cfg-form" id="cfgFormMetas" onsubmit="cfgSalvar(event)">
           <div id="cfgFormTitulo" class="cfg-form-titulo">Incluir meta</div>
           <div class="cfg-grid">
@@ -81,6 +103,7 @@
   <script src="/js/periodo-comercial.js"></script>
   <script src="/js/metas-config.js"></script>
   <script src="/js/config-metas.js"></script>
+  <script src="/js/metas-crescimento.js"></script>
   <script>
     (async () => {
       await exigirLogin();
@@ -88,6 +111,7 @@
       montarSubmenuConfig(document.getElementById('submenuConfig'), 'metas');
       if (!podeConfigMetas()) { location.replace('/inicio.html?semAcesso=criar_metas'); return; }
       await abrirConfigMetas();
+      if (temPermissao('criar_metas')) document.getElementById('mcBloco').style.display = '';
     })();
   </script>
 </body>

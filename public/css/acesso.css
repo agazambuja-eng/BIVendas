@@ -562,3 +562,36 @@ html:has(body.compras-escuro) { background: #080b1f; }
 @media (max-width: 560px) { .mx-pendentes { margin-left: 0; width: 100%; } .mx-tabela .mx-nome { min-width: 140px; } }
 .acesso-conteudo.mx-largo { max-width: 1320px; }
 .mx-col button em { display: block; font-style: normal; font-weight: normal; font-size: 10.5px; color: #6b7280; }
+
+/* Metas › gerar por crescimento (metas-crescimento.js) */
+.metas-config .mc-bloco { border: 1px solid #cfe0f5; background: #f5f9ff; border-radius: 8px; padding: 10px 12px; }
+.metas-config .mc-btn-abrir { background: #fff; border: 1px solid #9ec2ea; color: var(--azul); border-radius: 6px; padding: 8px 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.metas-config .mc-ajuda { font-size: 12px; color: #555; margin: 10px 0; }
+.metas-config .mc-faixas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.metas-config .mc-btn-principal { background: var(--azul); color: #fff; border: 0; border-radius: 6px; padding: 9px 18px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.metas-config .mc-btn-principal:disabled { opacity: .6; cursor: wait; }
+.metas-config .mc-carregando { padding: 12px; color: #555; font-size: 13px; }
+.metas-config .mc-tabela-rolagem { overflow: auto; margin-top: 12px; border: 1px solid #e0e0e0; border-radius: 6px; background: #fff; }
+.metas-config .mc-tabela { width: 100%; border-collapse: collapse; font-size: 12px; }
+.metas-config .mc-tabela th { background: #f5f5f5; padding: 6px 6px; text-align: right; white-space: nowrap; position: sticky; top: 0; }
+.metas-config .mc-tabela td { padding: 4px 6px; text-align: right; border-bottom: 1px solid #f0f2f5; white-space: nowrap; vertical-align: middle; }
+.metas-config .mc-tabela .mc-nome, .metas-config .mc-tabela .mc-turno { text-align: left; }
+.metas-config .mc-tabela td.mc-nome { white-space: normal; min-width: 180px; }
+.metas-config .mc-tabela tfoot td { font-weight: 700; background: #fafbfc; }
+.metas-config .mc-tabela input { width: 82px; padding: 4px 5px; box-sizing: border-box; border: 1px solid #c9d1da; border-radius: 4px; font-size: 12px; text-align: right; font-family: inherit; }
+.metas-config .mc-tabela input.mc-pct { width: 44px; }
+.metas-config .mc-tabela input.mc-n { width: 38px; text-align: center; }
+.metas-config .mc-tabela input[type=checkbox] { width: auto; }
+.metas-config .mc-manha td { background: #fffbf0; }
+.metas-config .mc-off td { color: #999; }
+.metas-config .mc-off input { background: #f6f6f6; }
+.metas-config .mc-aviso { font-size: 11px; color: #b07a00; margin-top: 2px; }
+.metas-config .mc-btn-vend { background: #f1f3f5; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; padding: 2px 6px; }
+.metas-config .mc-detalhe td { background: #f8f9fa; text-align: left; white-space: normal; }
+.metas-config .mc-vendedores table { border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+.metas-config .mc-vendedores th, .metas-config .mc-vendedores td { padding: 3px 10px 3px 0; text-align: left; background: transparent; position: static; }
+.metas-config .mc-vendedores a { color: var(--azul); }
+.metas-config .mc-cinza { color: #888; }
+.metas-config .mc-rodape { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.metas-config .mc-rodape small { color: #666; flex: 1 1 300px; }
+.metas-config .mc-rodape > div { display: flex; gap: 8px; }
