@@ -640,3 +640,5 @@ html:has(body.compras-escuro) { background: #080b1f; }
   .metas-config-card { padding: 10px; }
   .metas-config .mc-bloco { padding: 8px; }
 }
+.metas-config .mc-origem { display: block; font-size: 10.5px; color: #8a6d00; margin-top: 2px; }
+.metas-config .mc-info { color: #8a6d00; cursor: help; }
