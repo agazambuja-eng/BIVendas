@@ -642,3 +642,28 @@ html:has(body.compras-escuro) { background: #080b1f; }
 }
 .metas-config .mc-origem { display: block; font-size: 10.5px; color: #8a6d00; margin-top: 2px; }
 .metas-config .mc-info { color: #8a6d00; cursor: help; }
+
+span.tc-v { display: contents; }
+/* ---------- Celular: tabelas viram cartões (tabela-cartao.js põe data-label) ---------- */
+@media (max-width: 640px) {
+  table.tc, table.tc tbody, table.tc tr, table.tc td { display: block; width: 100%; box-sizing: border-box; }
+  table.tc { border: 0 !important; min-width: 0 !important; }
+  table.tc thead { display: none; }
+  table.tc tr { border: 1px solid rgba(128,128,128,.28); border-radius: 8px; margin: 0 0 8px; padding: 6px 10px; background: rgba(128,128,128,.04); }
+  table.tc td { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 0 !important; padding: 5px 0 !important; text-align: right !important; white-space: normal !important; min-height: 0; }
+  table.tc td::before { content: attr(data-label); flex: 0 0 38%; text-align: left; font-weight: 600; font-size: 12px; opacity: .7; }
+  table.tc td[data-label=""]::before { display: none; }
+  table.tc td[data-label=""] { justify-content: flex-end; }
+  table.tc td:first-child { font-size: 14px; }
+  table.tc td > .tc-v { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 6px; min-width: 0; flex: 1 1 auto; }
+  table.tc td.tc-cheia { display: block; text-align: left !important; }
+  table.tc td.tc-cheia::before { display: none; }
+  table.tc td.acoes, table.tc td:last-child:has(button) { justify-content: flex-end; flex-wrap: wrap; }
+  table.tc td input, table.tc td select { max-width: 60%; }
+  .tabela-card { overflow: visible; border: 0; background: transparent; box-shadow: none; }
+  .tabela-card:has(table.tc) { max-height: none !important; }
+  /* compras: formulários sem estourar a largura */
+  .cp-card label > input, .cp-card label > select { width: 100%; min-width: 0; }
+  .cp-card { padding: 12px; }
+}
+@media (max-width: 480px) { .cp-cabecalho { grid-template-columns: minmax(0, 1fr); } .cp-col2 { grid-column: auto; } }
