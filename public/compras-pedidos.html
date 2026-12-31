@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pedidos de compra · Controle de Solicitações de Compras</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+  <link rel="stylesheet" href="/css/acesso.css">
+  <link rel="stylesheet" href="/css/tour.css">
+</head>
+<body class="acesso-pagina compras-escuro">
+  <header class="acesso-topo so-logado">
+    <h1>Controle de Solicitações de Compras<span id="subtituloPedidos">pedidos de compra</span></h1>
+    <nav class="barra-usuario" id="barraUsuario"></nav>
+  </header>
+  <nav class="submenu-config cp-largo so-logado" id="submenuCompras"></nav>
+
+  <main class="acesso-conteudo cp-largo so-logado">
+    <div id="contadoresOC" class="cp-contadores"></div>
+    <div id="msgOC" class="acesso-msg"></div>
+
+    <div class="cp-dupla">
+      <section class="cp-coluna-lista">
+        <div class="cp-filtros-linha">
+          <label class="cp-oculto" for="ocStatus">Situação</label>
+          <select id="ocStatus" onchange="renderizarOrdens()">
+            <option value="abertos">Em aberto (a enviar, aguardando entrega, parcial)</option>
+            <option value="gerado">Gerados · enviar ao fornecedor</option>
+            <option value="aguardando">Aguardando entrega</option>
+            <option value="parcial">Recebidos parcial</option>
+            <option value="recebido">Recebidos</option>
+            <option value="semvalores">Notas sem valores lançados</option>
+            <option value="cancelado">Cancelados</option>
+            <option value="">Todos</option>
+          </select>
+          <label class="cp-oculto" for="ocLoja">Loja</label>
+          <select id="ocLoja" onchange="renderizarOrdens()"><option value="">Todas as lojas</option></select>
+          <label class="cp-oculto" for="ocForn">Fornecedor</label>
+          <select id="ocForn" onchange="renderizarOrdens()"><option value="">Todos os fornecedores</option></select>
+          <label class="cp-oculto" for="ocBusca">Buscar</label>
+          <input type="search" id="ocBusca" placeholder="Nº do pedido de compra, solicitação ou NF" oninput="renderizarOrdens()">
+        </div>
+        <div id="listaOrdens" class="cp-lista-aprov"></div>
+      </section>
+
+      <section class="cp-coluna-detalhe cp-card" id="painelOC">
+        <p class="acesso-ajuda">Escolha um pedido de compra na lista.</p>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/supabase-config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/tour.js"></script>
+  <script src="/js/tour-paginas.js"></script>
+  <script src="/js/tabela-cartao.js"></script>
+  <script src="/js/compras-comum.js"></script>
+  <script src="/js/compras-pedidos.js"></script>
+</body>
+</html>

@@ -1,13 +1,17 @@
 /**
- * Aprovação e acompanhamento (gestor): pedidos de todas as lojas.
- * Aguardando -> aprovar (com quantidades ajustadas) ou reprovar com parecer.
- * Aprovado -> compra solicitada. Compra solicitada -> entregue.
+ * Aprovação (gestor): solicitações de todas as lojas.
+ * Aguardando -> aprovar (quantidades ajustadas + fornecedor de cada item) ou reprovar com parecer.
+ * Ao aprovar, gera um pedido de compra por fornecedor (compras_gerar_ordens).
+ * Itens aprovados sem fornecedor ficam para gerar depois. Recebimento: tela Pedidos de compra.
  */
 
 let pedidos = [];
 let lojasTodas = [];
 let pedidoAberto = null;      // id
-let detalheAberto = null;     // { itens, historico }
+let detalheAberto = null;     // { itens, historico, ordens }
+let fornecedoresAtivos = [];
+let todosFornecedores = [];
+let sugestoes = {};           // produto_id -> { fornecedor_id, nome, preco, data }
 
 async function carregarPedidos() {
   const { data, error } = await supabaseBI.from('pedidos_compra').select('*').order('criado_em', { ascending: false }).limit(1000);
@@ -24,7 +28,7 @@ function renderizarContadores() {
     ['aguardando', pedidos.filter(p => p.status === 'aguardando').length],
     ['aprovado', pedidos.filter(p => p.status === 'aprovado').length],
     ['comprado', pedidos.filter(p => p.status === 'comprado').length],
-    ['reprovado', pedidos.filter(p => p.status === 'reprovado' && new Date(p.decidido_em) >= mes).length]
+    ['parcial', pedidos.filter(p => p.status === 'parcial').length]
   ];
   $('contadores').innerHTML = cards.map(([s, n]) => `
     <button type="button" class="cp-contador ${$('fStatus').value === s ? 'ativo' : ''}" onclick="$('fStatus').value='${s}'; renderizarLista(); renderizarContadores();">
@@ -57,41 +61,110 @@ async function abrirPedido(id) {
     return;
   }
   const cab = `<div class="cp-linha-titulo">
-      <div><h2 class="cp-h2">Pedido ${numeroPedido(p)}</h2>
+      <div><h2 class="cp-h2">Solicitação ${numeroPedido(p)}</h2>
         <p class="acesso-ajuda" style="margin:2px 0 0">${escHTML(nomeLojaCompras(lojasTodas, p.loja_codigo))} · ${escHTML(p.solicitante_nome)} · ${dataHora(p.criado_em)}</p></div>
       ${etiquetaStatus(p.status)}
     </div>`;
 
   if (p.status === 'aguardando') {
+    await carregarSugestoes(detalheAberto.itens.map(i => i.produto_id));
     painel.innerHTML = cab + `
       ${p.observacao ? `<p class="cp-obs"><b>Observação da loja:</b> ${escHTML(p.observacao)}</p>` : ''}
       <table class="cp-tabela">
-        <thead><tr><th>Produto</th><th class="num">Pedido</th><th class="num">Aprovar</th><th>Unidade</th></tr></thead>
+        <thead><tr><th>Produto</th><th class="num">Pedido</th><th class="num">Aprovar</th><th>Unidade</th><th>Fornecedor</th></tr></thead>
         <tbody>${detalheAberto.itens.map(i => `<tr>
           <td><b>${escHTML(i.produto_codigo)}</b> · ${escHTML(i.produto_nome)}${i.observacao ? `<br><small>${escHTML(i.observacao)}</small>` : ''}</td>
           <td class="num">${qtd(i.qtd_solicitada)}</td>
           <td class="num"><input class="cp-qtd-inline" data-item="${i.id}" data-pedido="${i.qtd_solicitada}" value="${qtd(i.qtd_solicitada)}" inputmode="decimal" aria-label="Quantidade aprovada de ${escHTML(i.produto_nome)}" oninput="marcarAjuste(this)"></td>
-          <td>${escHTML(i.unidade)}</td></tr>`).join('')}</tbody>
+          <td>${escHTML(i.unidade)}</td>
+          <td>${seletorFornecedor(i)}</td></tr>`).join('')}</tbody>
       </table>
+      <p class="acesso-ajuda" style="margin:6px 0 0">O fornecedor já vem com o último usado para o produto. Ao aprovar, o BI gera <b>um pedido de compra por fornecedor</b>; item sem fornecedor fica para gerar depois.</p>
       <label style="display:block; margin-top: 12px;">Parecer do gestor (a loja vê)
         <textarea id="parecer" rows="2" maxlength="500" placeholder="Obrigatório para reprovar. Ex.: estojo reduzido para 40, temos 20 no estoque central."></textarea></label>
       <div id="msgDecisao" class="acesso-msg"></div>
       <div class="acesso-botoes">
         <button type="button" class="acesso-btn-sec cp-btn-reprovar" onclick="decidir(false)">Reprovar</button>
-        <button type="button" class="acesso-btn cp-btn-aprovar" onclick="decidir(true)">Aprovar</button>
+        <button type="button" class="acesso-btn cp-btn-aprovar" onclick="decidir(true)">Aprovar e gerar pedidos de compra</button>
       </div>
       <details class="cp-hist-dobra"><summary>Histórico</summary>${htmlDetalhe(p, detalheAberto).match(/<ol>[\s\S]*<\/ol>/)[0]}</details>`;
     return;
   }
 
-  const acoes = p.status === 'aprovado'
-    ? `<label style="display:block; margin-top: 8px;">Observação da compra (opcional)
-         <input type="text" id="detalheMarcar" maxlength="200" placeholder="Ex.: pedido ao fornecedor, chega em 7 dias"></label>
-       <div class="acesso-botoes"><button type="button" class="acesso-btn" onclick="marcar('comprado')">Marcar compra solicitada</button></div>`
-    : p.status === 'comprado'
-      ? `<div class="acesso-botoes"><button type="button" class="acesso-btn" onclick="marcar('entregue')">Marcar entregue</button></div>`
-      : '';
-  painel.innerHTML = cab + htmlDetalhe(p, detalheAberto) + `<div id="msgDecisao" class="acesso-msg"></div>` + acoes;
+  // itens aprovados que ainda não estão em pedido de compra: escolher fornecedor e gerar
+  const pendentes = ['aprovado', 'comprado', 'parcial'].includes(p.status)
+    ? detalheAberto.itens.filter(i => !i.ordem_id && Number(i.qtd_aprovada) > 0) : [];
+  if (pendentes.length) await carregarSugestoes(pendentes.map(i => i.produto_id));
+  const blocoPendentes = pendentes.length ? `
+    <div class="cp-card cp-pendentes">
+      <div class="cp-rotulo">Itens aprovados sem pedido de compra (${pendentes.length})</div>
+      <table class="cp-tabela">
+        <thead><tr><th>Produto</th><th class="num">Aprovado</th><th>Unidade</th><th>Fornecedor</th></tr></thead>
+        <tbody>${pendentes.map(i => `<tr>
+          <td><b>${escHTML(i.produto_codigo)}</b> · ${escHTML(i.produto_nome)}</td>
+          <td class="num">${qtd(i.qtd_aprovada)}</td><td>${escHTML(i.unidade)}</td>
+          <td>${seletorFornecedor(i)}</td></tr>`).join('')}</tbody>
+      </table>
+      <div class="acesso-botoes"><button type="button" class="acesso-btn" onclick="gerarOrdens()">Gerar pedidos de compra</button></div>
+    </div>` : '';
+  painel.innerHTML = cab + htmlDetalhe(p, detalheAberto) + `<div id="msgDecisao" class="acesso-msg"></div>` + blocoPendentes;
+}
+
+/** Último fornecedor de cada produto: pela nota (com preço) ou pela última escolha na aprovação. */
+async function carregarSugestoes(produtoIds) {
+  const ids = [...new Set(produtoIds.filter(Boolean))].filter(id => !(id in sugestoes));
+  if (!ids.length) return;
+  const [hist, esc] = await Promise.all([
+    supabaseBI.from('compras_historico_precos').select('produto_id, fornecedor_id, fornecedor_nome, preco, data').in('produto_id', ids).order('data', { ascending: false }).limit(1000),
+    supabaseBI.from('pedidos_compra_itens').select('produto_id, fornecedor_id, id').in('produto_id', ids).not('fornecedor_id', 'is', null).order('id', { ascending: false }).limit(1000)
+  ]);
+  ids.forEach(id => { sugestoes[id] = null; });
+  (esc.data || []).forEach(r => { if (!sugestoes[r.produto_id]) sugestoes[r.produto_id] = { fornecedor_id: r.fornecedor_id }; });
+  const vistos = new Set();
+  (hist.data || []).forEach(r => {
+    if (vistos.has(r.produto_id)) return;
+    vistos.add(r.produto_id);
+    const s = sugestoes[r.produto_id];
+    // a escolha mais recente na aprovação vale; o preço vem da última nota desse fornecedor (ou da última nota)
+    if (!s || s.fornecedor_id === r.fornecedor_id) sugestoes[r.produto_id] = { fornecedor_id: r.fornecedor_id, preco: r.preco, data: r.data };
+    else s.ultimaNota = { nome: r.fornecedor_nome, preco: r.preco, data: r.data };
+  });
+}
+
+function seletorFornecedor(i) {
+  const s = sugestoes[i.produto_id];
+  const escolhido = i.fornecedor_id || (s && s.fornecedor_id) || '';
+  const lista = fornecedoresAtivos.slice();
+  if (escolhido && !lista.some(f => f.id === escolhido)) {
+    const f = todosFornecedores.find(x => x.id === escolhido);
+    if (f) lista.push(f);
+  }
+  const info = s && s.preco !== undefined && s.preco !== null
+    ? `último: ${moeda(s.preco)} em ${new Date(s.data + 'T12:00:00').toLocaleDateString('pt-BR')}`
+    : s && s.ultimaNota ? `última nota: ${escHTML(s.ultimaNota.nome)} ${moeda(s.ultimaNota.preco)}`
+    : s ? 'último fornecedor usado' : '';
+  return `<select class="cp-sel-forn" data-forn="${i.id}" aria-label="Fornecedor de ${escHTML(i.produto_nome)}">
+      <option value="">— escolher —</option>
+      ${lista.map(f => `<option value="${f.id}" ${f.id === escolhido ? 'selected' : ''}>${escHTML(f.nome)}</option>`).join('')}
+    </select>${info ? `<small class="cp-sug-forn">${info}</small>` : ''}`;
+}
+
+function fornecedoresEscolhidos() {
+  const m = {};
+  document.querySelectorAll('#painelDetalhe select[data-forn]').forEach(s => { m[s.dataset.forn] = s.value ? Number(s.value) : null; });
+  return m;
+}
+
+async function gerarOrdens() {
+  const p = pedidos.find(x => x.id === pedidoAberto);
+  const forn = fornecedoresEscolhidos();
+  const itens = Object.entries(forn).map(([id, f]) => ({ id: Number(id), fornecedor_id: f }));
+  if (!itens.some(i => i.fornecedor_id)) return mensagem('msgDecisao', 'Escolha o fornecedor de pelo menos um item.', 'erro');
+  const { data, error } = await supabaseBI.rpc('compras_gerar_ordens', { p_pedido: p.id, p_itens: itens });
+  if (error) return mensagem('msgDecisao', erroBanco(error), 'erro');
+  const n = (data || []).length;
+  mensagem('msgAprovacao', `${n} pedido(s) de compra gerado(s) para ${numeroPedido(p)}: ${(data || []).map(o => numeroOrdem(o) + ' · ' + o.fornecedor_nome).join(', ')}. Envie pela tela Pedidos de compra.`, 'ok');
+  await carregarPedidos();
 }
 
 function marcarAjuste(input) {
@@ -105,32 +178,40 @@ async function decidir(aprovar) {
   if (!aprovar && !parecer) return mensagem('msgDecisao', 'Escreva o motivo da reprovação no parecer.', 'erro');
   const itens = [];
   let invalido = false;
+  const forn = fornecedoresEscolhidos();
   document.querySelectorAll('#painelDetalhe input[data-item]').forEach(inp => {
     const v = Number(String(inp.value).trim().replace(/\./g, '').replace(',', '.'));
     if (!isFinite(v) || v < 0) invalido = true;
-    itens.push({ id: Number(inp.dataset.item), qtd_aprovada: v });
+    itens.push({ id: Number(inp.dataset.item), qtd_aprovada: v, fornecedor_id: forn[inp.dataset.item] || null });
   });
   if (aprovar && invalido) return mensagem('msgDecisao', 'Confira as quantidades aprovadas.', 'erro');
   if (aprovar && itens.every(i => i.qtd_aprovada === 0)) return mensagem('msgDecisao', 'Tudo zerado: use Reprovar.', 'erro');
-  if (!confirm(`${aprovar ? 'Aprovar' : 'Reprovar'} o pedido ${numeroPedido(p)}?`)) return;
+  const comForn = itens.filter(i => i.qtd_aprovada > 0 && i.fornecedor_id);
+  const fornDistintos = new Set(comForn.map(i => i.fornecedor_id)).size;
+  const semForn = itens.filter(i => i.qtd_aprovada > 0 && !i.fornecedor_id).length;
+  const txt = aprovar
+    ? `Aprovar a solicitação ${numeroPedido(p)}?` + (fornDistintos ? `\n\nSerão gerados ${fornDistintos} pedido(s) de compra (um por fornecedor).` : '') + (semForn ? `\n${semForn} item(ns) sem fornecedor ficam para gerar depois.` : '')
+    : `Reprovar a solicitação ${numeroPedido(p)}?`;
+  if (!confirm(txt)) return;
   const { error } = await supabaseBI.rpc('compras_decidir', { p_pedido: p.id, p_aprovar: aprovar, p_parecer: parecer, p_itens: aprovar ? itens : [] });
   if (error) return mensagem('msgDecisao', erroBanco(error), 'erro');
-  mensagem('msgAprovacao', `Pedido ${numeroPedido(p)} ${aprovar ? 'aprovado' : 'reprovado'}.`, 'ok');
-  await carregarPedidos();
-}
-
-async function marcar(status) {
-  const p = pedidos.find(x => x.id === pedidoAberto);
-  const detalhe = $('detalheMarcar') ? $('detalheMarcar').value.trim() : '';
-  const { error } = await supabaseBI.rpc('compras_marcar', { p_pedido: p.id, p_status: status, p_detalhe: detalhe });
-  if (error) return mensagem('msgDecisao', erroBanco(error), 'erro');
-  mensagem('msgAprovacao', `Pedido ${numeroPedido(p)}: ${STATUS_COMPRA[status].texto.toLowerCase()}.`, 'ok');
+  let extra = '';
+  if (aprovar && fornDistintos) {
+    const g = await supabaseBI.rpc('compras_gerar_ordens', { p_pedido: p.id, p_itens: [] });
+    extra = g.error ? ` Não foi possível gerar os pedidos de compra: ${erroBanco(g.error)}` : ` ${(g.data || []).length} pedido(s) de compra gerado(s): ${(g.data || []).map(o => numeroOrdem(o) + ' · ' + o.fornecedor_nome).join(', ')}.`;
+  }
+  mensagem('msgAprovacao', `Solicitação ${numeroPedido(p)} ${aprovar ? 'aprovada' : 'reprovada'}.${extra}`, aprovar && extra.startsWith(' Não') ? 'erro' : 'ok');
   await carregarPedidos();
 }
 
 (async () => {
   await iniciarPaginaCompras('aprovacao', () => temPermissao('aprovar_compras'));
   try { lojasTodas = await lojasCompras(); } catch (err) { mensagem('msgAprovacao', err.message, 'erro'); }
+  const fr = await supabaseBI.from('fornecedores').select('id, nome, ativo').order('nome');
+  todosFornecedores = fr.data || [];
+  fornecedoresAtivos = todosFornecedores.filter(f => f.ativo);
+  if (fr.error) mensagem('msgAprovacao', 'Fornecedores indisponíveis: ' + erroBanco(fr.error) + ' (rode database/18_compras_fornecedores_pedidos.sql)', 'erro');
+  else if (!fornecedoresAtivos.length) mensagem('msgAprovacao', 'Nenhum fornecedor cadastrado: cadastre em Compras › Fornecedores para gerar os pedidos de compra.', 'erro');
   $('fLoja').innerHTML = '<option value="">Todas as lojas</option>' + lojasTodas.map(l => `<option value="${l.codigo}">${escHTML(nomeLojaCompras(lojasTodas, l.codigo))}</option>`).join('');
   await carregarPedidos();
 })();

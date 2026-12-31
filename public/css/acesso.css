@@ -667,3 +667,36 @@ span.tc-v { display: contents; }
   .cp-card { padding: 12px; }
 }
 @media (max-width: 480px) { .cp-cabecalho { grid-template-columns: minmax(0, 1fr); } .cp-col2 { grid-column: auto; } }
+
+/* ---------- Compras: fornecedores, pedidos de compra e recebimento ---------- */
+.st-parcial { color: #9a5b00; } span.st-parcial { background: #ffe9cc; }
+.compras-escuro .st-parcial { color: #ffb44d; } .compras-escuro span.st-parcial { background: #3d2a12; }
+.cp-sel-forn { min-width: 170px; max-width: 240px; padding: 6px 8px; border-radius: 6px; border: 1px solid #c9d1da; font: inherit; font-size: 13px; }
+.cp-sug-forn { display: block; font-size: 11px; opacity: .75; margin-top: 2px; }
+.cp-ordens-lista { display: flex; flex-direction: column; gap: 6px; }
+.cp-ordem-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borda); text-decoration: none; color: inherit; }
+.cp-ordem-link:hover { border-color: var(--azul); }
+.cp-ordem-link span:not(.st) { flex: 1; }
+.cp-pendentes { margin-top: 14px; }
+.cp-receb { border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; margin-top: 8px; }
+.cp-receb-topo { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cp-receb-topo .cp-suave { flex: 1; font-size: 12px; }
+.cp-preco { width: 110px; }
+.cp-tabela tfoot td { border-top: 1px solid var(--borda); padding-top: 6px; }
+.cp-form-receber { margin-top: 12px; padding: 12px; border-radius: 8px; border: 1px dashed var(--borda); }
+.cp-acoes-oc { flex-wrap: wrap; justify-content: flex-start; }
+.cp-empresa summary { cursor: pointer; list-style: none; }
+.cp-empresa summary small { display: block; font-weight: normal; opacity: .7; margin-top: 2px; }
+.cp-enderecos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cp-enderecos input { width: 100%; }
+.cp-empresa .cp-cabecalho input { width: 100%; }
+.compras-escuro .cp-sel-forn { background: var(--campo); color: #e8ecff; border-color: var(--borda-campo); }
+.compras-escuro .cp-ordem-link, .compras-escuro .cp-receb, .compras-escuro .cp-form-receber { border-color: var(--borda-campo); }
+.compras-escuro .cp-ordem-link:hover { border-color: #5ee7ff; }
+@media (max-width: 640px) {
+  .cp-enderecos { grid-template-columns: minmax(0, 1fr); }
+  .cp-sel-forn { max-width: 100%; min-width: 0; width: 100%; }
+  table.tc td .cp-sel-forn { width: 100%; }
+  .cp-preco { width: 100%; }
+  .cp-acoes-oc button { flex: 1 1 100%; }
+}
