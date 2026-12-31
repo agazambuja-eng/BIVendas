@@ -11,7 +11,7 @@
 </head>
 <body class="acesso-pagina compras-escuro">
   <header class="acesso-topo so-logado">
-    <h1>Controle de Solicitações de Compras<span>aprovação e acompanhamento</span></h1>
+    <h1>Controle de Solicitações de Compras<span>aprovação</span></h1>
     <nav class="barra-usuario" id="barraUsuario"></nav>
   </header>
   <nav class="submenu-config cp-largo so-logado" id="submenuCompras"></nav>
@@ -26,9 +26,10 @@
           <label class="cp-oculto" for="fStatus">Situação</label>
           <select id="fStatus" onchange="renderizarLista()">
             <option value="aguardando">Aguardando aprovação</option>
-            <option value="aprovado">Aprovados · compra a fazer</option>
-            <option value="comprado">Compra solicitada</option>
-            <option value="entregue">Entregues</option>
+            <option value="aprovado">Aprovadas · gerar pedido de compra</option>
+            <option value="comprado">Em compra</option>
+            <option value="parcial">Recebidas parcial</option>
+            <option value="entregue">Recebidas</option>
             <option value="reprovado">Reprovados</option>
             <option value="cancelado">Cancelados</option>
             <option value="">Todas as situações</option>
@@ -36,13 +37,13 @@
           <label class="cp-oculto" for="fLoja">Loja</label>
           <select id="fLoja" onchange="renderizarLista()"><option value="">Todas as lojas</option></select>
           <label class="cp-oculto" for="fBusca">Buscar</label>
-          <input type="search" id="fBusca" placeholder="Nº do pedido ou nome" oninput="renderizarLista()">
+          <input type="search" id="fBusca" placeholder="Nº da solicitação ou nome" oninput="renderizarLista()">
         </div>
         <div id="listaPedidos" class="cp-lista-aprov"></div>
       </section>
 
       <section class="cp-coluna-detalhe cp-card" id="painelDetalhe">
-        <p class="acesso-ajuda">Escolha um pedido na lista.</p>
+        <p class="acesso-ajuda">Escolha uma solicitação na lista.</p>
       </section>
     </div>
   </main>

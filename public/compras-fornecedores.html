@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fornecedores · Controle de Solicitações de Compras</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+  <link rel="stylesheet" href="/css/acesso.css">
+  <link rel="stylesheet" href="/css/tour.css">
+</head>
+<body class="acesso-pagina compras-escuro">
+  <header class="acesso-topo so-logado">
+    <h1>Controle de Solicitações de Compras<span>fornecedores</span></h1>
+    <nav class="barra-usuario" id="barraUsuario"></nav>
+  </header>
+  <nav class="submenu-config cp-largo so-logado" id="submenuCompras"></nav>
+
+  <main class="acesso-conteudo cp-largo so-logado">
+    <div class="usuarios-cabecalho">
+      <h2>Fornecedores</h2>
+      <div class="usuarios-filtros">
+        <input type="search" id="buscaForn" placeholder="Buscar nome, CNPJ, e-mail..." oninput="renderizarFornecedores()">
+        <label><input type="checkbox" id="mostrarInativosForn" onchange="renderizarFornecedores()"> Mostrar inativos</label>
+        <button type="button" class="acesso-btn-sec" onclick="exportarFornecedores()">⬇ Exportar planilha</button>
+        <button type="button" class="acesso-btn-sec" onclick="abrirImportarFornecedores()">⬆ Importar planilha</button>
+        <button type="button" class="acesso-btn" id="btnNovoForn" onclick="abrirFormFornecedor()">+ Novo fornecedor</button>
+      </div>
+    </div>
+    <p class="acesso-ajuda" style="margin: 0 0 12px;">Na aprovação, cada item da solicitação recebe um fornecedor; o BI gera um pedido de compra por fornecedor. Só o nome é obrigatório. Inativo some da escolha na aprovação, mas continua nos pedidos antigos.</p>
+    <div id="msgForn" class="acesso-msg"></div>
+    <div class="tabela-card">
+      <table class="tabela-usuarios">
+        <thead><tr><th>Nome</th><th>CNPJ</th><th>Telefone</th><th>E-mail</th><th>Contato</th><th>Situação</th><th>Ações</th></tr></thead>
+        <tbody id="corpoForn"><tr><td colspan="7">Carregando...</td></tr></tbody>
+      </table>
+    </div>
+
+    <details class="cp-card cp-empresa" id="cardEmpresa">
+      <summary><b>🏢 Dados da empresa no PDF do pedido de compra</b> <small>razão social, CNPJ, contato, endereço de entrega de cada loja</small></summary>
+      <div class="cp-cabecalho" style="margin-top: 12px;">
+        <label class="cp-col2">Razão social <input type="text" id="empRazao" maxlength="120"></label>
+        <label>CNPJ <input type="text" id="empCnpj" maxlength="18" inputmode="numeric" placeholder="00.000.000/0000-00"></label>
+        <label>Telefone <input type="text" id="empTel" maxlength="40"></label>
+        <label class="cp-col2">E-mail <input type="email" id="empEmail" maxlength="120"></label>
+        <label class="cp-col2">Observação no rodapé do PDF <input type="text" id="empObs" maxlength="300" placeholder="ex.: Favor confirmar preço, prazo de entrega e condição de pagamento."></label>
+      </div>
+      <div class="cp-rotulo" style="margin-top: 14px;">Endereço de entrega de cada loja</div>
+      <div id="empEnderecos" class="cp-enderecos"></div>
+      <div id="msgEmpresa" class="acesso-msg"></div>
+      <div class="acesso-botoes"><button type="button" class="acesso-btn" onclick="salvarEmpresa()">Salvar dados da empresa</button></div>
+    </details>
+  </main>
+
+  <div id="modalForn" class="acesso-modal-fundo">
+    <form class="acesso-modal" id="formForn" autocomplete="off">
+      <h3 id="tituloForn">Novo fornecedor</h3>
+      <div class="acesso-grade">
+        <label class="inteiro">Nome * <input type="text" id="fNome" maxlength="120" required placeholder="ex.: DISTRIBUIDORA ÓTICA NORDESTE"></label>
+        <label>CNPJ <input type="text" id="fCnpj" maxlength="18" inputmode="numeric" placeholder="00.000.000/0000-00"></label>
+        <label>Telefone <input type="text" id="fTel" maxlength="40" inputmode="tel" placeholder="(82) 99999-9999"></label>
+        <label>E-mail <input type="email" id="fEmail" maxlength="120"></label>
+        <label>Contato <input type="text" id="fContato" maxlength="80" placeholder="nome da pessoa"></label>
+        <label class="inteiro">Observação <input type="text" id="fObs" maxlength="200" placeholder="ex.: pedido mínimo R$ 500, entrega em 5 dias"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="fAtivo" checked> Fornecedor ativo</label>
+      <div id="msgFormForn" class="acesso-msg"></div>
+      <div class="acesso-botoes">
+        <button type="button" class="acesso-btn-sec" onclick="$('modalForn').style.display='none'">Cancelar</button>
+        <button type="submit" class="acesso-btn" id="btnSalvarForn">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="modalImportarForn" class="acesso-modal-fundo">
+    <div class="acesso-modal largo">
+      <h3>Importar fornecedores (Excel ou CSV)</h3>
+      <p class="acesso-ajuda">Use a planilha de <a href="#" onclick="exportarFornecedores(); return false;">⬇ Exportar planilha</a> como base. Colunas: <b>id, nome, cnpj, telefone, email, contato, observacao, ativo</b> (S/N).<br>
+        • <b>Novo:</b> deixe o <b>id vazio</b>. • <b>Alterar:</b> mantenha o id. • Sem id, mas com CNPJ ou nome igual a um já cadastrado: atualiza esse (não duplica). Nada é apagado.</p>
+      <input type="file" id="arquivoForn" accept=".xlsx,.xls,.csv,text/csv,text/plain" onchange="lerArquivoFornecedores(this.files[0])">
+      <div id="previaForn" class="cp-previa"></div>
+      <div id="msgImportarForn" class="acesso-msg"></div>
+      <div class="acesso-botoes">
+        <button type="button" class="acesso-btn-sec" onclick="$('modalImportarForn').style.display='none'">Fechar</button>
+        <button type="button" class="acesso-btn" id="btnConfirmarForn" onclick="confirmarImportacaoForn()" disabled>Importar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/supabase-config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/tour.js"></script>
+  <script src="/js/tour-paginas.js"></script>
+  <script src="/js/tabela-cartao.js"></script>
+  <script src="/js/compras-comum.js"></script>
+  <script src="/js/compras-fornecedores.js"></script>
+</body>
+</html>

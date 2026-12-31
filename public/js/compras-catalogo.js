@@ -107,19 +107,6 @@ function abrirImportarCatalogo() {
   $('modalImportarCat').style.display = 'flex';
 }
 
-let sheetJS = null;
-function carregarSheetJS() {
-  if (window.XLSX) return Promise.resolve(window.XLSX);
-  if (sheetJS) return sheetJS;
-  sheetJS = new Promise((ok, falha) => {
-    const sc = document.createElement('script');
-    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-    sc.onload = () => ok(window.XLSX);
-    sc.onerror = () => { sheetJS = null; falha(new Error('não foi possível carregar o Excel; tente de novo ou use CSV')); };
-    document.head.appendChild(sc);
-  });
-  return sheetJS;
-}
 
 /** Planilha com o catálogo inteiro (inclui inativos): base para preencher e importar. */
 async function exportarCatalogo() {

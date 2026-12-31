@@ -152,7 +152,7 @@ async function carregarMeus() {
 }
 
 function renderizarMeus() {
-  const filtros = [['todos', 'Todos'], ['aguardando', 'Aguardando'], ['aprovado', 'Aprovados'], ['comprado', 'Compra solicitada'], ['entregue', 'Entregues'], ['reprovado', 'Reprovados']];
+  const filtros = [['todos', 'Todos'], ['aguardando', 'Aguardando'], ['aprovado', 'Aprovadas'], ['comprado', 'Em compra'], ['parcial', 'Recebidas parcial'], ['entregue', 'Recebidas'], ['reprovado', 'Reprovadas']];
   $('filtrosMeus').innerHTML = filtros.map(([v, t]) => {
     const n = v === 'todos' ? pedidosMeus.length : pedidosMeus.filter(p => p.status === v).length;
     return `<button type="button" class="cp-chip ${filtroMeus === v ? 'ativo' : ''}" onclick="filtroMeus='${v}'; renderizarMeus()">${t} <small>${n}</small></button>`;
@@ -187,7 +187,8 @@ async function preencherMeu(p) {
     const souEu = perfilAtual && p.solicitante_id === perfilAtual.id;
     corpo.innerHTML = htmlDetalhe(p, det) + `<div class="acesso-botoes">
       ${p.status === 'aguardando' && souEu ? `<button type="button" class="acesso-btn-sec" onclick="mudarStatusMeu(${p.id}, 'cancelado')">Cancelar pedido</button>` : ''}
-      ${p.status === 'comprado' ? `<button type="button" class="acesso-btn" onclick="mudarStatusMeu(${p.id}, 'entregue')">Confirmar entrega</button>` : ''}
+      ${['comprado', 'parcial'].includes(p.status) && (det.ordens || []).some(o => ['gerado', 'enviado', 'confirmado', 'parcial'].includes(o.status))
+        ? `<a class="acesso-btn" href="/compras-pedidos.html">📥 Receber pelos pedidos de compra</a>` : ''}
     </div>`;
   } catch (err) {
     corpo.innerHTML = `<p class="acesso-msg erro">${escHTML(err.message)}</p>`;
@@ -196,7 +197,7 @@ async function preencherMeu(p) {
 
 async function mudarStatusMeu(id, status) {
   const p = pedidosMeus.find(x => x.id === id);
-  const txt = status === 'cancelado' ? `Cancelar o pedido ${numeroPedido(p)}?` : `Confirmar que o pedido ${numeroPedido(p)} chegou na loja?`;
+  const txt = `Cancelar a solicitação ${numeroPedido(p)}?`;
   if (!confirm(txt)) return;
   const { error } = await supabaseBI.rpc('compras_marcar', { p_pedido: id, p_status: status, p_detalhe: '' });
   if (error) return mensagem('msgSolicitar', 'Não foi possível: ' + erroBanco(error), 'erro');

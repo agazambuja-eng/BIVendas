@@ -2,24 +2,70 @@
  * Controle de Solicitações de Compras: funções usadas pelas três telas
  * (catálogo, solicitação e aprovação). Depende de supabase-config.js e auth.js.
  *
- * Os pedidos só mudam pelas funções do banco (database/10_controle_compras.sql):
- *   compras_enviar_pedido, compras_decidir, compras_marcar.
+ * Solicitações e pedidos de compra só mudam pelas funções do banco
+ * (database/10_controle_compras.sql e 18_compras_fornecedores_pedidos.sql):
+ *   compras_enviar_pedido, compras_decidir, compras_marcar, compras_gerar_ordens,
+ *   compras_ordem_marcar, compras_ordem_confirmar, compras_receber, compras_lancar_nf,
+ *   compras_ordem_encerrar.
  */
 
 const $ = id => document.getElementById(id);
 
 const STATUS_COMPRA = {
   aguardando: { texto: 'Aguardando aprovação', classe: 'st-aguardando' },
-  aprovado:   { texto: 'Aprovado · compra a fazer', classe: 'st-aprovado' },
-  comprado:   { texto: 'Compra solicitada', classe: 'st-comprado' },
-  entregue:   { texto: 'Entregue', classe: 'st-entregue' },
+  aprovado:   { texto: 'Aprovada · gerar pedido de compra', classe: 'st-aprovado' },
+  comprado:   { texto: 'Em compra', classe: 'st-comprado' },
+  parcial:    { texto: 'Recebida parcial', classe: 'st-parcial' },
+  entregue:   { texto: 'Recebida', classe: 'st-entregue' },
   reprovado:  { texto: 'Reprovado', classe: 'st-reprovado' },
   cancelado:  { texto: 'Cancelado', classe: 'st-cancelado' }
 };
 const ACOES_HISTORICO = {
   enviado: 'Enviado', aprovado: 'Aprovado', reprovado: 'Reprovado',
-  comprado: 'Compra solicitada', entregue: 'Entregue', cancelado: 'Cancelado'
+  comprado: 'Compra solicitada', entregue: 'Entregue', cancelado: 'Cancelado',
+  ordem_gerada: 'Pedido de compra gerado',
+  // pedido de compra
+  gerado: 'Gerado', confirmado: 'Preços confirmados', recebido: 'Recebido', recebido_parcial: 'Recebido parcial',
+  valores_nf: 'Valores da nota lançados', saldo_encerrado: 'Saldo encerrado'
 };
+const STATUS_ORDEM = {
+  gerado:     { texto: 'Gerado · enviar ao fornecedor', classe: 'st-aguardando' },
+  enviado:    { texto: 'Enviado ao fornecedor', classe: 'st-aprovado' },
+  confirmado: { texto: 'Confirmado pelo fornecedor', classe: 'st-comprado' },
+  parcial:    { texto: 'Recebido parcial', classe: 'st-parcial' },
+  recebido:   { texto: 'Recebido', classe: 'st-entregue' },
+  cancelado:  { texto: 'Cancelado', classe: 'st-cancelado' }
+};
+
+/** Pedido de compra: 518 + 3 -> "PC 518-0003" */
+function numeroOrdem(o) {
+  return `PC ${o.loja_codigo}-${String(o.numero).padStart(4, '0')}`;
+}
+function etiquetaOrdem(status) {
+  const s = STATUS_ORDEM[status] || { texto: status, classe: '' };
+  return `<span class="st ${s.classe}">${escHTML(s.texto)}</span>`;
+}
+function moeda(v) {
+  return v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 });
+}
+/** "1.234,56" ou "1234.56" -> 1234.56 (vazio -> null) */
+function numeroBR(t) {
+  const s = String(t ?? '').trim().replace(/[R$\s]/g, '');
+  if (!s) return null;
+  const n = Number(/,/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s);
+  return isFinite(n) ? n : NaN;
+}
+function cnpjFormatado(c) {
+  const d = String(c || '').replace(/\D/g, '');
+  return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : (c || '');
+}
+/** Dígitos verificadores do CNPJ. */
+function cnpjValido(c) {
+  const d = String(c || '').replace(/\D/g, '');
+  if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
+  const calc = n => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += Number(d[i]) * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return calc(12) === Number(d[12]) && calc(13) === Number(d[13]);
+}
 
 function mensagem(elId, texto, tipo = '') {
   const el = $(elId);
@@ -65,8 +111,10 @@ function montarSubmenuCompras(ativo) {
   if (!el) return;
   const itens = [
     { id: 'catalogo', href: '/compras-catalogo.html', texto: '📦 Catálogo de compras', pode: podeCompras() },
+    { id: 'fornecedores', href: '/compras-fornecedores.html', texto: '🏭 Fornecedores', pode: temPermissao('aprovar_compras') },
     { id: 'solicitar', href: '/compras-solicitar.html', texto: '📝 Solicitação', pode: temPermissao('solicitar_compras') },
-    { id: 'aprovacao', href: '/compras-aprovacao.html', texto: '✅ Aprovação e acompanhamento', pode: temPermissao('aprovar_compras') }
+    { id: 'aprovacao', href: '/compras-aprovacao.html', texto: '✅ Aprovação', pode: temPermissao('aprovar_compras') },
+    { id: 'pedidos', href: '/compras-pedidos.html', texto: temPermissao('aprovar_compras') ? '📄 Pedidos de compra' : '📥 Recebimento', pode: podeCompras() }
   ].filter(i => i.pode);
   el.innerHTML = `<a href="/compras.html" class="submenu-raiz">🛒 Compras</a><span class="submenu-sep">›</span>` +
     itens.map(i => `<a href="${i.href}" class="submenu-item ${i.id === ativo ? 'ativo' : ''}">${i.texto}</a>`).join('');
@@ -77,7 +125,7 @@ async function iniciarPaginaCompras(ativo, permitido) {
   await exigirLogin();
   montarBarraUsuario($('barraUsuario'));
   if (!permitido()) {
-    location.replace('/inicio.html?semAcesso=' + (ativo === 'aprovacao' ? 'aprovar_compras' : 'solicitar_compras'));
+    location.replace('/inicio.html?semAcesso=' + (['aprovacao', 'fornecedores'].includes(ativo) ? 'aprovar_compras' : 'solicitar_compras'));
     return new Promise(() => {});
   }
   montarSubmenuCompras(ativo);
@@ -97,16 +145,27 @@ function nomeLojaCompras(lojas, codigo) {
 
 /** Itens e histórico de um pedido. */
 async function detalhePedido(id) {
-  const [itens, hist] = await Promise.all([
+  const [itens, hist, ordens] = await Promise.all([
     supabaseBI.from('pedidos_compra_itens').select('*').eq('pedido_id', id).order('id'),
-    supabaseBI.from('pedidos_compra_historico').select('*').eq('pedido_id', id).order('id')
+    supabaseBI.from('pedidos_compra_historico').select('*').eq('pedido_id', id).order('id'),
+    supabaseBI.from('ordens_compra').select('*').eq('pedido_id', id).order('numero')
   ]);
   if (itens.error) throw new Error(erroBanco(itens.error));
-  return { itens: itens.data || [], historico: hist.data || [] };
+  return { itens: itens.data || [], historico: hist.data || [], ordens: ordens.error ? [] : (ordens.data || []) };
 }
 
 /** Bloco com itens (pedido x aprovado), parecer e histórico. */
-function htmlDetalhe(p, { itens, historico }) {
+/** Pedidos de compra gerados a partir de uma solicitação (links para a tela de pedidos). */
+function htmlOrdensDaSolicitacao(ordens) {
+  if (!ordens || !ordens.length) return '';
+  return `<div class="cp-rotulo" style="margin-top:12px">Pedidos de compra</div>
+    <div class="cp-ordens-lista">${ordens.map(o => `
+      <a class="cp-ordem-link" href="/compras-pedidos.html?id=${o.id}">
+        <b>${numeroOrdem(o)}</b> <span>${escHTML(o.fornecedor_nome)}</span> ${etiquetaOrdem(o.status)}
+      </a>`).join('')}</div>`;
+}
+
+function htmlDetalhe(p, { itens, historico, ordens }) {
   const decidido = !['aguardando', 'cancelado'].includes(p.status);
   return `
     <div class="cp-detalhe">
@@ -125,10 +184,40 @@ function htmlDetalhe(p, { itens, historico }) {
         </table>
         ${p.observacao ? `<p class="cp-obs"><b>Observação da loja:</b> ${escHTML(p.observacao)}</p>` : ''}
         ${p.parecer ? `<p class="cp-obs cp-parecer"><b>Parecer do gestor:</b> ${escHTML(p.parecer)}</p>` : ''}
+        ${htmlOrdensDaSolicitacao(ordens)}
       </div>
       <div class="cp-detalhe-col cp-hist">
         <div class="cp-rotulo">Histórico</div>
         <ol>${historico.map(h => `<li><span>${dataHora(h.quando)}</span> <b>${escHTML(ACOES_HISTORICO[h.acao] || h.acao)}</b> por ${escHTML(h.usuario_nome || '')}${h.detalhe ? ` · “${escHTML(h.detalhe)}”` : ''}</li>`).join('')}</ol>
       </div>
     </div>`;
+}
+
+
+/** Carrega jsPDF + autotable sob demanda (PDF do pedido de compra). */
+let jsPDFPromessa = null;
+function carregarJsPDF() {
+  if (window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable) return Promise.resolve(window.jspdf.jsPDF);
+  if (jsPDFPromessa) return jsPDFPromessa;
+  const script = src => new Promise((ok, falha) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => falha(new Error('não foi possível carregar o gerador de PDF; confira a internet e tente de novo')); document.head.appendChild(s); });
+  jsPDFPromessa = script('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')
+    .then(() => script('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'))
+    .then(() => window.jspdf.jsPDF)
+    .catch(e => { jsPDFPromessa = null; throw e; });
+  return jsPDFPromessa;
+}
+
+/** SheetJS sob demanda (planilhas de catálogo e fornecedores). */
+let sheetJS = null;
+function carregarSheetJS() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (sheetJS) return sheetJS;
+  sheetJS = new Promise((ok, falha) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    sc.onload = () => ok(window.XLSX);
+    sc.onerror = () => { sheetJS = null; falha(new Error('não foi possível carregar o Excel; tente de novo ou use CSV')); };
+    document.head.appendChild(sc);
+  });
+  return sheetJS;
 }

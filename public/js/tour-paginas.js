@@ -6,7 +6,7 @@
  * Depende de tour.js (Tour.iniciar) e auth.js (perfilAtual, temPermissao).
  */
 (function () {
-  const VERSAO = 1;
+  const VERSAO = 2;
   const pagina = (location.pathname.split('/').pop() || 'index.html').replace('.html', '') || 'index';
   const sel = s => () => document.querySelector(s);
   const label = id => () => { const e = document.getElementById(id); return e && (e.closest('label') || e); };
@@ -14,7 +14,7 @@
   const dica = () => cel() ? 'Deslize o painel para os lados ou use os botões.' : 'Use os botões ou as setas ← → do teclado. Esc fecha.';
   const comoUsar = { alvo: '#barraUsuario', titulo: '❓ Como usar', texto: 'Este tour fica sempre aqui no botão <b>❓ Como usar</b>, no topo da página.' };
   const submenuConfig = { alvo: '#submenuConfig', titulo: '⚙️ Configurações', texto: 'Troque de cadastro por aqui: usuários, vendedores, configuração do BI, conexão SavWin, metas e log (só aparece o que você pode acessar).' };
-  const submenuCompras = { alvo: '#submenuCompras', titulo: '🛒 Compras', texto: 'Catálogo, solicitação e aprovação: troque de etapa por aqui.' };
+  const submenuCompras = { alvo: '#submenuCompras', titulo: '🛒 Compras', texto: 'Catálogo, fornecedores, solicitação, aprovação e pedidos de compra: troque de etapa por aqui (só aparece o que você pode usar).' };
 
   const TOURS = {
     inicio: () => [
@@ -76,10 +76,12 @@
       comoUsar
     ],
     compras: () => [
-      { titulo: '🛒 Controle de Solicitações de Compras', texto: `As lojas pedem só produtos do catálogo, o gestor aprova e acompanha até a entrega. ${dica()}` },
+      { titulo: '🛒 Controle de Solicitações de Compras', texto: `A loja solicita produtos do catálogo, o gestor aprova escolhendo o fornecedor de cada item, o BI gera um pedido de compra por fornecedor e a loja recebe contra esse pedido. ${dica()}` },
       { alvo: '#opcaoCatalogo', titulo: '📦 Catálogo', texto: 'Produtos padronizados, com código gerado em sequência.' },
-      { alvo: '#opcaoSolicitar', titulo: '📝 Solicitação', texto: 'A loja monta o pedido e envia para aprovação.' },
-      { alvo: '#opcaoAprovacao', titulo: '✅ Aprovação', texto: 'Aprovar, ajustar quantidades, reprovar, marcar compra feita e entrega.' },
+      { alvo: '#opcaoFornecedores', titulo: '🏭 Fornecedores', texto: 'Cadastro de fornecedores (só o nome é obrigatório) e os dados da empresa que saem no PDF.' },
+      { alvo: '#opcaoSolicitar', titulo: '📝 Solicitação', texto: 'A loja monta a solicitação sem precisar saber de quem vai comprar.' },
+      { alvo: '#opcaoAprovacao', titulo: '✅ Aprovação', texto: 'Ajustar quantidades, escolher o fornecedor de cada item e gerar os pedidos de compra.' },
+      { alvo: '#opcaoPedidos', titulo: '📄 Pedidos de compra', texto: 'PDF para o fornecedor, preços confirmados, recebimento na loja (nº da nota) e valores da nota para o histórico de preços.' },
       { alvo: '#resumoCompras', titulo: '🔢 Resumo', texto: 'Quantos pedidos estão em cada situação.' },
       comoUsar
     ],
@@ -100,18 +102,48 @@
       { alvo: label('pedLoja'), titulo: '🏬 Loja', texto: 'Escolha a loja do pedido. Data e solicitante são preenchidos sozinhos.' },
       { alvo: label('pedBusca'), titulo: '🔎 Produto', texto: 'Digite parte do nome ou o código e escolha na lista. Informe a quantidade e clique em <b>Adicionar</b>.' },
       { alvo: '#pedItens', titulo: '📋 Itens', texto: 'Confira os itens. O rascunho fica guardado neste aparelho até você enviar ou descartar.' },
-      { alvo: '#btnEnviarPedido', titulo: '📤 Enviar', texto: 'Manda o pedido para aprovação do gestor.' },
+      { alvo: '#btnEnviarPedido', titulo: '📤 Enviar', texto: 'Manda a solicitação para aprovação do gestor. Depois, quando o fornecedor entregar, receba em <b>📥 Recebimento</b>.' },
       comoUsar
     ],
     'compras-aprovacao': () => [
-      { titulo: '✅ Aprovação e acompanhamento', texto: `Pedidos de todas as lojas que você pode ver. ${dica()}` },
+      { titulo: '✅ Aprovação', texto: `Solicitações de todas as lojas que você pode ver. ${dica()}` },
       submenuCompras,
-      { alvo: '#contadores', titulo: '🔢 Situação', texto: 'Aguardando aprovação, compras a fazer, compras solicitadas e reprovados no mês. Clique para filtrar.' },
-      { alvo: '#fStatus', titulo: '🔎 Filtros', texto: 'Situação, loja e busca por número do pedido ou nome.' },
-      { alvo: sel('#listaPedidos > *'), titulo: '📋 Pedidos', texto: 'Clique no pedido para ver os itens.' },
-      { alvo: '#painelDetalhe', titulo: '🧾 Detalhe', texto: 'Ajuste quantidades, aprove ou reprove com parecer, marque compra feita e entrega. Tudo fica no histórico do pedido.' },
+      { alvo: '#contadores', titulo: '🔢 Situação', texto: 'Aguardando aprovação, aprovadas sem pedido de compra, em compra e recebidas parcial. Clique para filtrar.' },
+      { alvo: '#fStatus', titulo: '🔎 Filtros', texto: 'Situação, loja e busca por número da solicitação ou nome.' },
+      { alvo: sel('#listaPedidos > *'), titulo: '📋 Solicitações', texto: 'Clique na solicitação para ver os itens.' },
+      { alvo: sel('.cp-sel-forn'), titulo: '🏭 Fornecedor de cada item', texto: 'Já vem com o último fornecedor usado para o produto e o último preço pago. Troque se quiser.' },
+      { alvo: '#painelDetalhe', titulo: '🧾 Aprovar e gerar', texto: 'Ajuste as quantidades e clique em <b>Aprovar e gerar pedidos de compra</b>: sai um pedido por fornecedor. Item sem fornecedor fica para gerar depois, nesta mesma tela.' },
       comoUsar
     ],
+    'compras-fornecedores': () => [
+      { titulo: '🏭 Fornecedores', texto: `Quem fornece cada item. Só o nome é obrigatório. ${dica()}` },
+      submenuCompras,
+      { alvo: '#buscaForn', titulo: '🔎 Buscar', texto: 'Por nome, CNPJ, e-mail ou contato. Marque <b>Mostrar inativos</b> para ver os desativados.' },
+      { alvo: '#btnNovoForn', titulo: '➕ Novo fornecedor', texto: 'Nome, CNPJ (o dígito é conferido), telefone, e-mail, contato e observação.' },
+      { alvo: sel('[onclick="exportarFornecedores()"]'), titulo: '⬇⬆ Planilha', texto: 'Exporte, preencha e importe de volta. id vazio = novo; com id = altera. Nada é apagado.' },
+      { alvo: '#cardEmpresa', titulo: '🏢 Dados da empresa', texto: 'Razão social, CNPJ, contato e o endereço de entrega de cada loja: saem no PDF do pedido de compra.' },
+      comoUsar
+    ],
+    'compras-pedidos': () => {
+      const g = typeof temPermissao === 'function' && temPermissao('aprovar_compras');
+      return g ? [
+        { titulo: '📄 Pedidos de compra', texto: `Um pedido por loja e fornecedor, gerado na aprovação. ${dica()}` },
+        submenuCompras,
+        { alvo: '#contadoresOC', titulo: '🔢 Situação', texto: 'A enviar ao fornecedor, aguardando entrega, recebidos parcial e notas sem valores lançados. Clique para filtrar.' },
+        { alvo: '#ocStatus', titulo: '🔎 Filtros', texto: 'Situação, loja, fornecedor e busca por número do pedido ou da nota.' },
+        { alvo: sel('#listaOrdens > *'), titulo: '📋 Pedidos', texto: 'Clique no pedido de compra para abrir.' },
+        { alvo: sel('.cp-acoes-oc'), titulo: '⚙️ Ações', texto: '<b>📄 PDF</b> para enviar ao fornecedor → <b>📤 Marcar enviado</b> → <b>💲 Preços confirmados</b> (opcional, quando o fornecedor responde) → a loja <b>📥 Recebe</b>. Faltou algo? Fica parcial; se não vier mais, <b>Encerrar saldo</b>.' },
+        { alvo: sel('.cp-receb'), titulo: '💲 Valores da nota', texto: 'Depois do recebimento, lance o preço de cada item, frete e desconto. Isso forma o histórico de preços usado nas próximas aprovações.' },
+        comoUsar
+      ] : [
+        { titulo: '📥 Recebimento', texto: `Quando o fornecedor entregar, confira contra o pedido de compra. ${dica()}` },
+        submenuCompras,
+        { alvo: '#contadoresOC', titulo: '🔢 Situação', texto: 'A receber, recebidos parcial e recebidos.' },
+        { alvo: sel('#listaOrdens > *'), titulo: '📋 Pedidos da sua loja', texto: 'Clique no pedido de compra do fornecedor que entregou.' },
+        { alvo: sel('.cp-acoes-oc'), titulo: '📥 Receber', texto: 'Clique em <b>Receber</b>: a quantidade já vem preenchida, corrija só o que veio diferente, informe o número da nota e confirme. Faltando algo, o pedido fica parcial e o restante é recebido depois.' },
+        comoUsar
+      ];
+    },
     'metas-config': () => (typeof mcTourPassos === 'function' ? mcTourPassos() : [])
   };
 
