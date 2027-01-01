@@ -36,7 +36,10 @@
         <div class="cp-add">
           <div class="cp-busca">
             <label for="pedBusca">Produto (catálogo padronizado)</label>
-            <input type="search" id="pedBusca" placeholder="Digite parte do nome ou código. Ex.: sacola" autocomplete="off">
+            <div class="cp-busca-linha">
+              <input type="search" id="pedBusca" placeholder="Digite parte do nome ou código. Ex.: sacola" autocomplete="off">
+              <button type="button" class="cp-btn-lupa" id="btnLupaCatalogo" onclick="abrirCatalogoLupa()" title="Ver o catálogo inteiro" aria-label="Pesquisar no catálogo">🔍</button>
+            </div>
             <div id="pedSugestoes" class="cp-sugestoes" style="display: none;"></div>
           </div>
           <label class="cp-qtd">Quantidade <input type="text" id="pedQtd" inputmode="decimal" placeholder="0"></label>
@@ -71,6 +74,23 @@
       <div id="listaMeus" class="cp-lista"></div>
     </section>
   </main>
+
+
+  <!-- Lupa: catálogo inteiro para escolher o produto -->
+  <div id="modalCatalogo" class="acesso-modal-fundo">
+    <div class="acesso-modal largo cp-modal-catalogo" role="dialog" aria-labelledby="tituloCatalogoLupa">
+      <h3 id="tituloCatalogoLupa">🔍 Escolher produto do catálogo</h3>
+      <div class="cp-lupa-filtros">
+        <input type="search" id="lupaBusca" placeholder="Buscar por nome, código ou categoria" autocomplete="off" aria-label="Buscar no catálogo">
+        <select id="lupaCategoria" aria-label="Categoria"><option value="">Todas as categorias</option></select>
+      </div>
+      <div id="lupaLista" class="cp-lupa-lista"></div>
+      <div class="acesso-botoes">
+        <small id="lupaContagem" class="cp-suave" style="margin-right:auto"></small>
+        <button type="button" class="acesso-btn-sec" onclick="fecharCatalogoLupa()">Fechar</button>
+      </div>
+    </div>
+  </div>
 
   <script src="/js/supabase-config.js"></script>
   <script src="/js/auth.js"></script>
