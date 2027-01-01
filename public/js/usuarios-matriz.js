@@ -8,7 +8,9 @@
  */
 const MX_NOMES = {
   acessar_bi: '📊 Acessar BI', criar_metas: '➕ Incluir metas', alterar_metas: '✏️ Alterar metas', excluir_metas: '🗑️ Excluir metas',
-  solicitar_compras: '🛒 Solicitar compras', aprovar_compras: '✅ Aprovar compras', configurar_bi: '🛠️ Config. BI',
+  solicitar_compras: '🛒 Solicitar compras', aprovar_compras: '✅ Aprovar compras',
+  solicitar_servicos: '🛠️ Solicitar serviços', aprovar_servicos: '✅ Aprovar serviços', cadastros_solicitacoes: '🗂️ Cadastros',
+  configurar_bi: '🛠️ Config. BI',
   conexao_savwin: '🔌 Conexão SavWin', ver_log: '📜 Log de acesso', gerenciar_usuarios: '⚙️ Administrador'
 };
 const mx = { visao: 'acessos', edit: new Map() };   // edit: id -> estado editado

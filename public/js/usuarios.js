@@ -6,17 +6,20 @@
  *    chave secreta do Supabase.
  */
 
-const PERMS_TODAS = ['acessar_bi', 'criar_metas', 'alterar_metas', 'excluir_metas', 'solicitar_compras', 'aprovar_compras', 'configurar_bi', 'conexao_savwin', 'ver_log', 'gerenciar_usuarios'];
+const PERMS_TODAS = ['acessar_bi', 'criar_metas', 'alterar_metas', 'excluir_metas', 'solicitar_compras', 'aprovar_compras', 'solicitar_servicos', 'aprovar_servicos', 'cadastros_solicitacoes', 'configurar_bi', 'conexao_savwin', 'ver_log', 'gerenciar_usuarios'];
 /** Permissões que dependem de SQL: configurar_bi (14_permissao_configurar_bi.sql) e conexao_savwin (15_permissao_conexao_savwin.sql), ver_log (16_log_acesso.sql). */
-const PERMS_COLUNA_NOVA = ['configurar_bi', 'conexao_savwin', 'ver_log'];
+const PERMS_COLUNA_NOVA = ['configurar_bi', 'conexao_savwin', 'ver_log', 'solicitar_servicos', 'aprovar_servicos', 'cadastros_solicitacoes'];
 let PERMS = PERMS_TODAS.filter(p => !PERMS_COLUNA_NOVA.includes(p));
 const CHIPS = {
   acessar_bi: '📊 BI',
   criar_metas: '➕ Metas',
   alterar_metas: '✏️ Metas',
   excluir_metas: '🗑️ Metas',
-  solicitar_compras: '🛒 Solicita',
+  solicitar_compras: '🛒 Solicita compras',
   aprovar_compras: '✅ Aprova compras',
+  solicitar_servicos: '🛠️ Solicita serviços',
+  aprovar_servicos: '✅ Aprova serviços',
+  cadastros_solicitacoes: '🗂️ Cadastros',
   configurar_bi: '🛠️ Config. BI',
   conexao_savwin: '🔌 Conexão SavWin',
   ver_log: '📜 Log',

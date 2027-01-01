@@ -8,7 +8,7 @@ let catalogo = [];
 let produtoEmEdicao = null;   // id
 let linhasImportacao = [];    // [{id?, codigo, nome, categoria, unidade, ativo?, novo, aviso?}]
 
-const ehGestor = () => temPermissao('aprovar_compras');
+const ehGestor = () => podeCadastros();
 
 const ordemCodigo = c => /^\d+$/.test(String(c)) ? Number(c) : Number.MAX_SAFE_INTEGER;
 

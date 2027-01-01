@@ -11,6 +11,7 @@ const IMP_PERMS = {               // cabeçalho normalizado -> permissão
   'acessar bi': 'acessar_bi', 'incluir metas': 'criar_metas', 'criar metas': 'criar_metas',
   'alterar metas': 'alterar_metas', 'excluir metas': 'excluir_metas',
   'solicitar compras': 'solicitar_compras', 'aprovar compras': 'aprovar_compras',
+  'solicitar servicos': 'solicitar_servicos', 'aprovar servicos': 'aprovar_servicos', 'cadastros': 'cadastros_solicitacoes', 'cadastros de solicitacoes': 'cadastros_solicitacoes',
   'configuracao do bi': 'configurar_bi', 'config bi': 'configurar_bi', 'conexao savwin': 'conexao_savwin', 'log de acesso': 'ver_log', log: 'ver_log', 'administrador': 'gerenciar_usuarios'
 };
 const IMP_ABAS = {                // nome digitado (normalizado) -> aba

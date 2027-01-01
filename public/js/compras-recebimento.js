@@ -166,7 +166,7 @@ async function confirmarRecebimentoRc(ordemId) {
 }
 
 (async () => {
-  await iniciarPaginaCompras('recebimento', () => podeCompras());
+  await iniciarPaginaCompras('recebimento', () => podeSolicitar() || podeAprovar());
   document.title = `${T.Recebimento} · Controle de Solicitações`;
   try { lojasRc = await lojasCompras(); } catch (err) { mensagem('msgRc', err.message, 'erro'); }
   $('rcLoja').innerHTML = '<option value="">Todas as lojas</option>' + lojasRc.map(l => `<option value="${l.codigo}">${escHTML(nomeLojaCompras(lojasRc, l.codigo))}</option>`).join('');

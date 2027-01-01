@@ -94,12 +94,13 @@
       await exigirLogin();
       montarBarraUsuario($('barraUsuario'));
       if (!podeCompras()) { location.replace('/inicio.html?semAcesso=solicitar_compras'); return; }
-      const aprova = temPermissao('aprovar_compras'), solicita = temPermissao('solicitar_compras');
       const mostrar = (id, v) => { $(id).style.display = v ? '' : 'none'; };
-      mostrar('opcaoFornecedores', aprova);
-      ['opcaoSolicitar', 'opcaoSolicitarServ'].forEach(id => mostrar(id, solicita));
-      ['opcaoAprovacao', 'opcaoPedidos', 'opcaoAprovacaoServ', 'opcaoOrdensServ'].forEach(id => mostrar(id, aprova));
-      if (!aprova) document.querySelectorAll('.desc-consulta').forEach(p => { p.textContent = 'Consultar o que pode ser solicitado (só o gestor cadastra).'; });
+      const sc = podeSolicitar('compra'), ac = podeAprovar('compra'), ss = podeSolicitar('servico'), as = podeAprovar('servico');
+      mostrar('opcaoFornecedores', podeCadastros());
+      mostrar('opcaoSolicitar', sc); mostrar('opcaoAprovacao', ac); mostrar('opcaoPedidos', ac); mostrar('opcaoRecebimento', sc || ac);
+      mostrar('opcaoSolicitarServ', ss); mostrar('opcaoAprovacaoServ', as); mostrar('opcaoOrdensServ', as); mostrar('opcaoConclusaoServ', ss || as);
+      mostrar('grupoCompras', sc || ac); mostrar('grupoServicos', ss || as);
+      if (!podeCadastros()) document.querySelectorAll('.desc-consulta').forEach(p => { p.textContent = 'Consultar o que pode ser solicitado (o cadastro é feito por quem tem a permissão Cadastros).'; });
 
       // resumo rápido das situações, por tipo (o que o usuário enxerga)
       const { data, error } = await supabaseBI.from('pedidos_compra').select('status, tipo');

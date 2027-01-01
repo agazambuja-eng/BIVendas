@@ -12,7 +12,7 @@ let valoresLancados = new Set(); // recebimento_id com valores lançados
 let ordemAberta = null;
 let detOC = null;              // detalhe da ordem aberta
 let modoOC = '';               // '', 'precos', 'nf:<recebimento_id>'
-const gestorOC = () => temPermissao('aprovar_compras');
+const gestorOC = () => podeAprovar();
 
 async function carregarOrdens() {
   const [o, r] = await Promise.all([
@@ -360,7 +360,7 @@ async function gerarPDF() {
 }
 
 (async () => {
-  await iniciarPaginaCompras('pedidos', () => temPermissao('aprovar_compras'));
+  await iniciarPaginaCompras('pedidos', () => podeAprovar());
   document.title = `${T.Ordens} · Controle de Solicitações`;
   $('subtituloPedidos').textContent = T.ordens;
   try { lojasOC = await lojasCompras(); } catch (err) { mensagem('msgOC', err.message, 'erro'); }
