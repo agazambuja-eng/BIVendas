@@ -194,7 +194,7 @@ async function confirmarImportacaoForn() {
 }
 
 (async () => {
-  await iniciarPaginaCompras('fornecedores', () => temPermissao('aprovar_compras'));
+  await iniciarPaginaCompras('fornecedores', () => podeCadastros());
   $('formForn').addEventListener('submit', salvarFornecedor);
   $('fCnpj').addEventListener('input', e => mascaraCnpj(e.target));
   await carregarFornecedores();

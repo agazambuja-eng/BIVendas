@@ -37,6 +37,11 @@ const T = TIPO === 'servico' ? {
   url: { solicitar: '/compras-solicitar.html', aprovacao: '/compras-aprovacao.html', ordens: '/compras-pedidos.html', receber: '/compras-recebimento.html', catalogo: '/compras-catalogo.html' }
 };
 
+/** Permissões por tipo: compra usa *_compras, serviço usa *_servicos (database/20). */
+const podeSolicitar = (tipo = TIPO) => temPermissao(tipo === 'servico' ? 'solicitar_servicos' : 'solicitar_compras');
+const podeAprovar = (tipo = TIPO) => temPermissao(tipo === 'servico' ? 'aprovar_servicos' : 'aprovar_compras');
+const podeCadastros = () => temPermissao('cadastros_solicitacoes');
+
 const STATUS_COMPRA = {
   aguardando: { texto: 'Aguardando aprovação', classe: 'st-aguardando' },
   aprovado:   { texto: `Aprovada · gerar ${T.ordem}`, classe: 'st-aprovado' },
@@ -144,26 +149,27 @@ function erroBanco(error) {
 function montarSubmenuCompras(ativo) {
   const el = $('submenuCompras');
   if (!el) return;
-  const aprova = temPermissao('aprovar_compras'), solicita = temPermissao('solicitar_compras'), pode = podeCompras();
+  const cad = podeCadastros(), pode = podeCompras();
+  const sol = t => podeSolicitar(t), apr = t => podeAprovar(t), usa = t => sol(t) || apr(t);
   const cadastro = ['fornecedores', 'catalogo'].includes(ativo);
   const grupoAtivo = cadastro ? 'cadastros' : TIPO;
   const itensServ = [
-    { id: 'solicitar', href: '/servicos-solicitar.html', texto: '📝 Solicitação', pode: solicita },
-    { id: 'aprovacao', href: '/servicos-aprovacao.html', texto: '✅ Aprovação', pode: aprova },
-    { id: 'pedidos', href: '/servicos-ordens.html', texto: '📄 Ordens de serviço', pode: aprova },
-    { id: 'recebimento', href: '/servicos-conclusao.html', texto: '✔️ Conclusão', pode: pode }
+    { id: 'solicitar', href: '/servicos-solicitar.html', texto: '📝 Solicitação', pode: sol('servico') },
+    { id: 'aprovacao', href: '/servicos-aprovacao.html', texto: '✅ Aprovação', pode: apr('servico') },
+    { id: 'pedidos', href: '/servicos-ordens.html', texto: '📄 Ordens de serviço', pode: apr('servico') },
+    { id: 'recebimento', href: '/servicos-conclusao.html', texto: '✔️ Conclusão', pode: usa('servico') }
   ];
   const grupos = [
     { id: 'cadastros', texto: '🗂️ Cadastros', itens: [
-      { id: 'fornecedores', href: '/compras-fornecedores.html', texto: '🏭 Fornecedores e prestadores', pode: aprova },
+      { id: 'fornecedores', href: '/compras-fornecedores.html', texto: '🏭 Fornecedores e prestadores', pode: cad },
       { id: 'catalogo-produto', href: '/compras-catalogo.html', texto: '📦 Produtos', pode },
       { id: 'catalogo-servico', href: '/servicos-catalogo.html', texto: '🧰 Serviços', pode }
     ] },
     { id: 'compra', texto: '🛒 Compras', itens: [
-      { id: 'solicitar', href: '/compras-solicitar.html', texto: '📝 Solicitação', pode: solicita },
-      { id: 'aprovacao', href: '/compras-aprovacao.html', texto: '✅ Aprovação', pode: aprova },
-      { id: 'pedidos', href: '/compras-pedidos.html', texto: '📄 Pedidos de compra', pode: aprova },
-      { id: 'recebimento', href: '/compras-recebimento.html', texto: '📥 Recebimento', pode: pode }
+      { id: 'solicitar', href: '/compras-solicitar.html', texto: '📝 Solicitação', pode: sol('compra') },
+      { id: 'aprovacao', href: '/compras-aprovacao.html', texto: '✅ Aprovação', pode: apr('compra') },
+      { id: 'pedidos', href: '/compras-pedidos.html', texto: '📄 Pedidos de compra', pode: apr('compra') },
+      { id: 'recebimento', href: '/compras-recebimento.html', texto: '📥 Recebimento', pode: usa('compra') }
     ] },
     { id: 'servico', texto: '🛠️ Serviços', itens: itensServ }
   ].map(g => ({ ...g, itens: g.itens.filter(i => i.pode) })).filter(g => g.itens.length);
@@ -181,7 +187,10 @@ async function iniciarPaginaCompras(ativo, permitido) {
   await exigirLogin();
   montarBarraUsuario($('barraUsuario'));
   if (!permitido()) {
-    location.replace('/inicio.html?semAcesso=' + (['aprovacao', 'fornecedores', 'pedidos'].includes(ativo) ? 'aprovar_compras' : 'solicitar_compras'));
+    const falta = ativo === 'fornecedores' ? 'cadastros_solicitacoes'
+      : ['aprovacao', 'pedidos'].includes(ativo) ? (TIPO === 'servico' ? 'aprovar_servicos' : 'aprovar_compras')
+      : TIPO === 'servico' ? 'solicitar_servicos' : 'solicitar_compras';
+    location.replace(podeCompras() ? '/compras.html' : '/inicio.html?semAcesso=' + falta);
     return new Promise(() => {});
   }
   montarSubmenuCompras(ativo);

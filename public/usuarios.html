@@ -81,14 +81,26 @@
         </div>
       </div>
 
-      <fieldset class="permissoes-caixa">
+      <div id="blocoGrupoUsuario" class="grupo-usuario-caixa" style="display: none;">
+        <label>🧩 Grupo de usuário
+          <select id="usuGrupo" onchange="aplicarGrupoForm()"><option value="">Acessos individuais (sem grupo)</option></select>
+        </label>
+        <p class="acesso-ajuda" id="ajudaGrupo">Com grupo, os acessos e as abas do BI vêm do grupo; as lojas continuam aqui embaixo.</p>
+      </div>
+
+      <fieldset class="permissoes-caixa" id="caixaAcessosUsuario">
         <legend>Acessos</legend>
         <label class="check"><input type="checkbox" id="perm_acessar_bi"> 📊 Acessar o BI</label>
         <label class="check"><input type="checkbox" id="perm_criar_metas"> ➕ Incluir metas</label>
         <label class="check"><input type="checkbox" id="perm_alterar_metas"> ✏️ Alterar metas</label>
         <label class="check"><input type="checkbox" id="perm_excluir_metas"> 🗑️ Excluir metas</label>
-        <label class="check"><input type="checkbox" id="perm_solicitar_compras"> 🛒 Solicitar compras (gerente: pedidos das lojas dele)</label>
-        <label class="check"><input type="checkbox" id="perm_aprovar_compras"> ✅ Aprovar compras (gestor: catálogo, aprovação e entrega)</label>
+        <div class="perm-grupo-titulo">📋 Controle de Solicitações</div>
+        <label class="check"><input type="checkbox" id="perm_solicitar_compras"> 🛒 Solicitar compras (loja: solicitação e recebimento, só nas lojas dele)</label>
+        <label class="check"><input type="checkbox" id="perm_aprovar_compras"> ✅ Aprovar compras (aprovação, pedidos de compra, valores da nota)</label>
+        <label class="check"><input type="checkbox" id="perm_solicitar_servicos"> 🛠️ Solicitar serviços (loja: solicitação e conclusão, só nas lojas dele)</label>
+        <label class="check"><input type="checkbox" id="perm_aprovar_servicos"> ✅ Aprovar serviços (aprovação, ordens de serviço, valores da nota)</label>
+        <label class="check"><input type="checkbox" id="perm_cadastros_solicitacoes"> 🗂️ Cadastros (fornecedores e prestadores, produtos e serviços)</label>
+        <div class="perm-grupo-titulo">⚙️ Sistema</div>
         <label class="check"><input type="checkbox" id="perm_configurar_bi"> 🛠️ Configuração do BI (planos de contas, linhas de compra e parâmetros da IA)</label>
         <label class="check"><input type="checkbox" id="perm_conexao_savwin"> 🔌 Conexão SavWin (cadastrar o acesso SavWin dos usuários)</label>
         <label class="check"><input type="checkbox" id="perm_ver_log"> 📜 Log de acesso (ver quem acessou e o que fez)</label>

@@ -245,7 +245,7 @@ async function mudarStatusMeu(id, status) {
 
 // ---------------------------------------------------------- início
 (async () => {
-  await iniciarPaginaCompras('solicitar', () => temPermissao('solicitar_compras'));
+  await iniciarPaginaCompras('solicitar', () => podeSolicitar());
   $('pedSolicitante').value = perfilAtual.nome;
   $('pedData').value = new Date().toLocaleDateString('pt-BR');
   try {

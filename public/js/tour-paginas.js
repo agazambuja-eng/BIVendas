@@ -78,7 +78,8 @@
     ],
     configuracoes: () => [
       { titulo: '⚙️ Configurações', texto: `Escolha o que configurar. Só aparecem os cadastros que o seu usuário pode acessar. ${dica()}` },
-      { alvo: '#opcaoUsuarios', titulo: '👤 Usuários', texto: 'Quem entra no sistema, o que pode fazer, quais abas e lojas vê, e redefinição de senha.' },
+      { alvo: '#opcaoUsuarios', titulo: '👤 Usuários', texto: 'Quem entra no sistema, o grupo de cada um, as lojas que vê e redefinição de senha.' },
+      { alvo: '#opcaoGrupos', titulo: '🧩 Grupos de usuários', texto: 'Os acessos e as abas do BI de cada grupo (administrador, administrador de lojas, gestor de loja). Mudou o grupo, mudam todos os usuários dele.' },
       { alvo: '#opcaoVendedores', titulo: '👥 Vendedores', texto: 'Código do ERP, loja e turno (manhã ou tarde) de cada vendedor: define a meta que ele disputa.' },
       { alvo: '#opcaoMetas', titulo: '🎯 Metas', texto: 'Meta de cada loja e do vendedor (Bronze, Prata, Ouro), inclusive gerada por crescimento sobre o ano anterior.' },
       { alvo: '#opcaoConfigBI', titulo: '📊 Configuração do BI', texto: 'Planos de contas e linhas do CMV, planos por usuário e a IA.' },
@@ -90,7 +91,7 @@
       { titulo: '👤 Usuários', texto: `Cadastro de quem acessa o sistema. ${dica()}` },
       submenuConfig,
       { alvo: label('buscaUsuario'), titulo: '🔎 Buscar', texto: 'Filtre por nome ou login. Marque <b>Mostrar inativos</b> para ver quem foi desativado.' },
-      { alvo: sel('[onclick="abrirFormUsuario()"]'), titulo: '➕ Novo usuário', texto: 'Nome, login, senha provisória (o usuário troca no 1º acesso), permissões, abas do BI e lojas.' },
+      { alvo: sel('[onclick="abrirFormUsuario()"]'), titulo: '➕ Novo usuário', texto: 'Nome, login, senha provisória (o usuário troca no 1º acesso), <b>grupo</b> (que traz acessos e abas do BI) e lojas. Sem grupo, os acessos são marcados um a um.' },
       { alvo: sel('[onclick="abrirImportarUsuarios()"]'), titulo: '📥 Importar Excel', texto: 'Cadastre vários usuários de uma vez com a planilha modelo.' },
       { alvo: '#usuVisao', titulo: '👁️ Lista ou matriz', texto: '<b>Lista</b>: um usuário por linha, com ✏️ para alterar e 🔑 para redefinir senha. <b>Matriz</b>: marque acessos, abas e lojas de todos numa grade e salve de uma vez.' },
       { alvo: sel('#corpoUsuarios tr'), titulo: '📋 Usuários', texto: 'Acessos e lojas de cada um. Clique na linha ou em ✏️ para alterar.' },
@@ -103,6 +104,13 @@
       { alvo: '#btnImportarVend', titulo: '⬇ Importar do ERP', texto: 'Traz os vendedores que venderam no período direto do SavWin, já com a loja.' },
       { alvo: '#btnNovoVend', titulo: '➕ Novo vendedor', texto: 'Código do ERP, nome, loja e turno.' },
       { alvo: sel('#corpoVendedores tr'), titulo: '☀️🌙 Turno', texto: 'Clique no turno para trocar rápido entre manhã e tarde. Lojas sem meta da manhã usam a meta da tarde para todos.' },
+      comoUsar
+    ],
+    'grupos-usuarios': () => [
+      { titulo: '🧩 Grupos de usuários', texto: `O grupo define os acessos e as abas do BI; as lojas ficam no usuário. ${dica()}` },
+      submenuConfig,
+      { alvo: sel('#corpoGrupos tr'), titulo: '📋 Grupos', texto: 'Acessos, abas e quantos usuários cada grupo tem. <b>Editar</b> muda o grupo e todos os usuários dele juntos.' },
+      { alvo: '#btnNovoGrupo', titulo: '➕ Novo grupo', texto: 'Para um caso especial (ex.: gestor que também aprova serviços), crie outro grupo e coloque o usuário nele.' },
       comoUsar
     ],
     'configuracao-bi': () => [

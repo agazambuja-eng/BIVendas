@@ -6,17 +6,22 @@
  *    chave secreta do Supabase.
  */
 
-const PERMS_TODAS = ['acessar_bi', 'criar_metas', 'alterar_metas', 'excluir_metas', 'solicitar_compras', 'aprovar_compras', 'configurar_bi', 'conexao_savwin', 'ver_log', 'gerenciar_usuarios'];
+const PERMS_TODAS = ['acessar_bi', 'criar_metas', 'alterar_metas', 'excluir_metas', 'solicitar_compras', 'aprovar_compras', 'solicitar_servicos', 'aprovar_servicos', 'cadastros_solicitacoes', 'configurar_bi', 'conexao_savwin', 'ver_log', 'gerenciar_usuarios'];
 /** Permissões que dependem de SQL: configurar_bi (14_permissao_configurar_bi.sql) e conexao_savwin (15_permissao_conexao_savwin.sql), ver_log (16_log_acesso.sql). */
-const PERMS_COLUNA_NOVA = ['configurar_bi', 'conexao_savwin', 'ver_log'];
+const PERMS_COLUNA_NOVA = ['configurar_bi', 'conexao_savwin', 'ver_log', 'solicitar_servicos', 'aprovar_servicos', 'cadastros_solicitacoes'];
+let gruposUsuarios = null;
+const grupoDe = u => u && u.grupo_id && gruposUsuarios ? gruposUsuarios.find(g => g.id === u.grupo_id) : null;
 let PERMS = PERMS_TODAS.filter(p => !PERMS_COLUNA_NOVA.includes(p));
 const CHIPS = {
   acessar_bi: '📊 BI',
   criar_metas: '➕ Metas',
   alterar_metas: '✏️ Metas',
   excluir_metas: '🗑️ Metas',
-  solicitar_compras: '🛒 Solicita',
+  solicitar_compras: '🛒 Solicita compras',
   aprovar_compras: '✅ Aprova compras',
+  solicitar_servicos: '🛠️ Solicita serviços',
+  aprovar_servicos: '✅ Aprova serviços',
+  cadastros_solicitacoes: '🗂️ Cadastros',
   configurar_bi: '🛠️ Config. BI',
   conexao_savwin: '🔌 Conexão SavWin',
   ver_log: '📜 Log',
@@ -64,10 +69,12 @@ function sugerirLogin(nome) {
 
 // ------------------------------------------------------------- listar
 async function carregarUsuarios() {
-  const [resUsu, resLojasUsu] = await Promise.all([
+  const [resUsu, resLojasUsu, resGrupos] = await Promise.all([
     supabaseBI.from('usuarios').select('*').order('nome'),
-    supabaseBI.from('usuarios_lojas').select('usuario_id, loja_codigo')
+    supabaseBI.from('usuarios_lojas').select('usuario_id, loja_codigo'),
+    supabaseBI.from('grupos_usuarios').select('*').order('nome')
   ]);
+  gruposUsuarios = resGrupos.error ? null : (resGrupos.data || []);   // null = script 21 ainda não rodou
   if (resUsu.error) {
     $('corpoUsuarios').innerHTML = '';
     return mensagem('msgUsuarios', 'Erro ao carregar usuários: ' + resUsu.error.message, 'erro');
@@ -142,9 +149,12 @@ function renderizarUsuarios() {
     return;
   }
   $('corpoUsuarios').innerHTML = lista.map(u => {
-    const chips = PERMS.filter(p => u['pode_' + p])
-      .map(p => `<span class="chip ${p === 'gerenciar_usuarios' ? 'admin' : ''}">${CHIPS[p]}</span>`).join('')
-      || '<span style="color:#9aa0a6">nenhum</span>';
+    const g = grupoDe(u);
+    const chips = g
+      ? `<span class="chip chip-grupo" title="${escHTML(PERMS.filter(p => u['pode_' + p]).map(p => CHIPS[p]).join(' · '))}">🧩 ${escHTML(g.nome)}</span>`
+      : (PERMS.filter(p => u['pode_' + p])
+        .map(p => `<span class="chip ${p === 'gerenciar_usuarios' ? 'admin' : ''}">${CHIPS[p]}</span>`).join('')
+        || '<span style="color:#9aa0a6">nenhum</span>');
     const souEu = perfilAtual && u.id === perfilAtual.id;
     return `<tr class="${u.ativo ? '' : 'inativo'}">
       <td><strong>${escHTML(u.nome)}</strong>${souEu ? ' <span class="chip">você</span>' : ''}
@@ -161,6 +171,24 @@ function renderizarUsuarios() {
     </tr>`;
   }).join('');
   if (typeof renderizarMatriz === 'function' && $('visaoMatriz') && $('visaoMatriz').style.display !== 'none') renderizarMatriz();
+}
+
+/** Com grupo: acessos e abas vêm do grupo (travados); sem grupo: livres, como antes. */
+function aplicarGrupoForm() {
+  const g = gruposUsuarios && $('usuGrupo').value ? gruposUsuarios.find(x => x.id === Number($('usuGrupo').value)) : null;
+  const souEu = usuarioEmEdicao && perfilAtual && usuarioEmEdicao.id === perfilAtual.id;
+  PERMS.forEach(p => {
+    const c = $('perm_' + p);
+    if (g) c.checked = !!g['pode_' + p];
+    c.disabled = !!g || (p === 'gerenciar_usuarios' && souEu);
+  });
+  if (g && temColunaAbas()) montarAbasForm(g.abas_bloqueadas || []);
+  document.querySelectorAll('#caixaAbasUsuario input[type=checkbox]').forEach(c => { c.disabled = !!g; });
+  $('caixaAcessosUsuario').classList.toggle('herdado', !!g);
+  $('caixaAbasUsuario').classList.toggle('herdado', !!g);
+  $('ajudaGrupo').innerHTML = g
+    ? `Acessos e abas do BI <b>herdados do grupo ${escHTML(g.nome)}</b> (para mudar, altere o grupo em Configurações › Grupos de usuários ou escolha "Acessos individuais"). As lojas continuam aqui embaixo.`
+    : 'Sem grupo: marque os acessos e as abas deste usuário um a um. As lojas ficam aqui embaixo.';
 }
 
 // ------------------------------------------------------ novo / editar
@@ -190,6 +218,15 @@ function abrirFormUsuario(id = null) {
   $('perm_gerenciar_usuarios').disabled = !!souEu;
   $('usuAtivo').disabled = !!souEu;
 
+  // grupo de usuário (database/21)
+  $('blocoGrupoUsuario').style.display = gruposUsuarios ? '' : 'none';
+  if (gruposUsuarios) {
+    const padrao = !u ? (gruposUsuarios.find(g => /gestor de loja/i.test(g.nome)) || {}).id : null;
+    $('usuGrupo').innerHTML = '<option value="">Acessos individuais (sem grupo)</option>' + gruposUsuarios.map(g => `<option value="${g.id}">${escHTML(g.nome)}</option>`).join('');
+    $('usuGrupo').value = String((u ? u.grupo_id : padrao) || '');
+    aplicarGrupoForm();
+  }
+
   $('modalUsuario').style.display = 'flex';
   setTimeout(() => $('usuNome').focus(), 50);
 }
@@ -209,6 +246,11 @@ $('formUsuario').onsubmit = async (e) => {
   const email = $('usuEmail').value.trim();
   const perms = {};
   PERMS.forEach(p => { perms['pode_' + p] = $('perm_' + p).checked; });
+  const grupoId = gruposUsuarios && $('usuGrupo').value ? Number($('usuGrupo').value) : null;
+  const grupoSel = grupoId ? gruposUsuarios.find(g => g.id === grupoId) : null;
+  if (usuarioEmEdicao && perfilAtual && usuarioEmEdicao.id === perfilAtual.id && grupoSel && !grupoSel.pode_gerenciar_usuarios) {
+    return mensagem('msgFormUsuario', `O grupo ${grupoSel.nome} não cria usuários: você perderia o seu acesso de administrador.`, 'erro');
+  }
   const ativo = $('usuAtivo').checked;
   const todasLojas = $('usuTodasLojas').checked;
   const lojasMarcadas = lojasMarcadasForm();
@@ -227,7 +269,7 @@ $('formUsuario').onsubmit = async (e) => {
   mensagem('msgFormUsuario', 'Salvando...');
   try {
     if (usuarioEmEdicao) {
-      const alteracao = { nome, email_contato: email || null, ...perms, ativo, todas_lojas: todasLojas, ...(abasBloqueadas ? { abas_bloqueadas: abasBloqueadas } : {}) };
+      const alteracao = { nome, email_contato: email || null, ...perms, ativo, todas_lojas: todasLojas, ...(abasBloqueadas ? { abas_bloqueadas: abasBloqueadas } : {}), ...(gruposUsuarios ? { grupo_id: grupoId } : {}) };
       if (usuarioEmEdicao.id === perfilAtual.id) {  // proteção extra
         alteracao.pode_gerenciar_usuarios = true;
         alteracao.ativo = true;
@@ -247,7 +289,7 @@ $('formUsuario').onsubmit = async (e) => {
       const resp = await fetchAutenticado('/api/usuarios', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nome, login, senha, email_contato: email, ativo, trocar_senha: true, todas_lojas: todasLojas, ...(abasBloqueadas ? { abas_bloqueadas: abasBloqueadas } : {}), ...perms })
+        body: JSON.stringify({ nome, login, senha, email_contato: email, ativo, trocar_senha: true, todas_lojas: todasLojas, ...(abasBloqueadas ? { abas_bloqueadas: abasBloqueadas } : {}), ...perms, ...(grupoId ? { grupo_id: grupoId } : {}) })
       });
       const corpo = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(corpo.error || `Erro ${resp.status}`);

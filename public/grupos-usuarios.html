@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grupos de usuários · BI Vendas</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="/css/acesso.css">
+  <link rel="stylesheet" href="/css/tour.css">
+</head>
+<body class="acesso-pagina">
+  <header class="acesso-topo so-logado">
+    <h1>Configurações<span>grupos de usuários</span></h1>
+    <nav class="barra-usuario" id="barraUsuario"></nav>
+  </header>
+  <nav class="submenu-config so-logado" id="submenuConfig"></nav>
+
+  <main class="acesso-conteudo so-logado">
+    <div class="usuarios-cabecalho">
+      <h2>🧩 Grupos de usuários</h2>
+      <div class="usuarios-filtros">
+        <button type="button" class="acesso-btn" id="btnNovoGrupo" onclick="abrirFormGrupo()">+ Novo grupo</button>
+      </div>
+    </div>
+    <p class="acesso-ajuda" style="margin: 0 0 12px;">O grupo define os <b>acessos</b> e as <b>abas do BI</b>; as <b>lojas</b> continuam no cadastro de cada usuário. Alterar um grupo muda todos os usuários dele. Para um caso especial, crie outro grupo.</p>
+    <div id="msgGrupos" class="acesso-msg"></div>
+    <div class="tabela-card">
+      <table class="tabela-usuarios">
+        <thead><tr><th>Grupo</th><th>Acessos</th><th>Abas do BI</th><th>Usuários</th><th>Ações</th></tr></thead>
+        <tbody id="corpoGrupos"><tr><td colspan="5">Carregando...</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+
+  <div id="modalGrupo" class="acesso-modal-fundo">
+    <form class="acesso-modal largo" id="formGrupo" autocomplete="off">
+      <h3 id="tituloGrupo">Novo grupo</h3>
+      <div class="acesso-grade">
+        <label class="inteiro">Nome do grupo * <input type="text" id="grpNome" maxlength="60" required placeholder="ex.: Gestor de loja"></label>
+        <label class="inteiro">Descrição <input type="text" id="grpDescricao" maxlength="200" placeholder="ex.: BI (Dashboard e Metas) e solicitações das suas lojas"></label>
+      </div>
+      <fieldset class="permissoes-caixa">
+        <legend>Acessos</legend>
+        <label class="check"><input type="checkbox" id="gperm_acessar_bi"> 📊 Acessar o BI</label>
+        <label class="check"><input type="checkbox" id="gperm_criar_metas"> ➕ Incluir metas</label>
+        <label class="check"><input type="checkbox" id="gperm_alterar_metas"> ✏️ Alterar metas</label>
+        <label class="check"><input type="checkbox" id="gperm_excluir_metas"> 🗑️ Excluir metas</label>
+        <div class="perm-grupo-titulo">📋 Controle de Solicitações</div>
+        <label class="check"><input type="checkbox" id="gperm_solicitar_compras"> 🛒 Solicitar compras (loja: solicitação e recebimento, só nas lojas dele)</label>
+        <label class="check"><input type="checkbox" id="gperm_aprovar_compras"> ✅ Aprovar compras (aprovação, pedidos de compra, valores da nota)</label>
+        <label class="check"><input type="checkbox" id="gperm_solicitar_servicos"> 🛠️ Solicitar serviços (loja: solicitação e conclusão, só nas lojas dele)</label>
+        <label class="check"><input type="checkbox" id="gperm_aprovar_servicos"> ✅ Aprovar serviços (aprovação, ordens de serviço, valores da nota)</label>
+        <label class="check"><input type="checkbox" id="gperm_cadastros_solicitacoes"> 🗂️ Cadastros (fornecedores e prestadores, produtos e serviços)</label>
+        <div class="perm-grupo-titulo">⚙️ Sistema</div>
+        <label class="check"><input type="checkbox" id="gperm_configurar_bi"> 🛠️ Configuração do BI (planos de contas, linhas de compra e parâmetros da IA)</label>
+        <label class="check"><input type="checkbox" id="gperm_conexao_savwin"> 🔌 Conexão SavWin (cadastrar o acesso SavWin dos usuários)</label>
+        <label class="check"><input type="checkbox" id="gperm_ver_log"> 📜 Log de acesso (ver quem acessou e o que fez)</label>
+        <label class="check"><input type="checkbox" id="gperm_gerenciar_usuarios"> ⚙️ Criar usuários e dar acessos (administrador)</label>
+      </fieldset>
+      <fieldset class="permissoes-caixa">
+        <legend>Abas do BI que pode ver</legend>
+        <div id="grpAbas" class="lista-abas-usuario"></div>
+      </fieldset>
+      <p class="acesso-ajuda" id="grpMembrosAviso"></p>
+      <div id="msgFormGrupo" class="acesso-msg"></div>
+      <div class="acesso-botoes">
+        <button type="button" class="acesso-btn-sec" onclick="$('modalGrupo').style.display='none'">Cancelar</button>
+        <button type="submit" class="acesso-btn" id="btnSalvarGrupo">Salvar grupo</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="/js/supabase-config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/tour.js"></script>
+  <script src="/js/tour-paginas.js"></script>
+  <script src="/js/tabela-cartao.js"></script>
+  <script src="/js/grupos-usuarios.js"></script>
+</body>
+</html>

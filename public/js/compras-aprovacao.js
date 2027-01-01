@@ -252,7 +252,7 @@ async function decidir(aprovar) {
 }
 
 (async () => {
-  await iniciarPaginaCompras('aprovacao', () => temPermissao('aprovar_compras'));
+  await iniciarPaginaCompras('aprovacao', () => podeAprovar());
   try { lojasTodas = await lojasCompras(); } catch (err) { mensagem('msgAprovacao', err.message, 'erro'); }
   const erroForn = await carregarFornecedoresAprov();
   if (erroForn) mensagem('msgAprovacao', 'Fornecedores indisponíveis: ' + erroBanco(erroForn) + ' (rode database/18_compras_fornecedores_pedidos.sql)', 'erro');

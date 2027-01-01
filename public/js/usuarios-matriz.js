@@ -8,7 +8,9 @@
  */
 const MX_NOMES = {
   acessar_bi: '📊 Acessar BI', criar_metas: '➕ Incluir metas', alterar_metas: '✏️ Alterar metas', excluir_metas: '🗑️ Excluir metas',
-  solicitar_compras: '🛒 Solicitar compras', aprovar_compras: '✅ Aprovar compras', configurar_bi: '🛠️ Config. BI',
+  solicitar_compras: '🛒 Solicitar compras', aprovar_compras: '✅ Aprovar compras',
+  solicitar_servicos: '🛠️ Solicitar serviços', aprovar_servicos: '✅ Aprovar serviços', cadastros_solicitacoes: '🗂️ Cadastros',
+  configurar_bi: '🛠️ Config. BI',
   conexao_savwin: '🔌 Conexão SavWin', ver_log: '📜 Log de acesso', gerenciar_usuarios: '⚙️ Administrador'
 };
 const mx = { visao: 'acessos', edit: new Map() };   // edit: id -> estado editado
@@ -53,7 +55,8 @@ function mxColunas() {
     if (!temColunaAbas()) return [];
     return ABAS_BI.map(([k, rot]) => ({
       chave: 'aba_' + k, titulo: rot, ler: e => !e.abas.has(k),
-      gravar: (e, v) => { if (v) e.abas.delete(k); else e.abas.add(k); }
+      gravar: (e, v) => { if (v) e.abas.delete(k); else e.abas.add(k); },
+      travado: u => !!u.grupo_id
     }));
   }
   if (mx.visao === 'lojas') {
@@ -67,7 +70,7 @@ function mxColunas() {
   }
   return PERMS.map(p => ({
     chave: 'perm_' + p, titulo: MX_NOMES[p] || p, ler: e => e.perms[p], gravar: (e, v) => { e.perms[p] = v; },
-    travado: u => p === 'gerenciar_usuarios' && mxSouEu(u)
+    travado: u => !!u.grupo_id || (p === 'gerenciar_usuarios' && mxSouEu(u)), dica: 'Usuário com grupo: acessos vêm do grupo'
   })).concat([{ chave: 'ativo', titulo: '✔️ Ativo', ler: e => e.ativo, gravar: (e, v) => { e.ativo = v; }, travado: u => mxSouEu(u) }]);
 }
 

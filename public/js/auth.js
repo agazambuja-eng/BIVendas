@@ -18,6 +18,9 @@ const NOMES_PERMISSOES = {
   excluir_metas: 'Excluir metas',
   solicitar_compras: 'Solicitar compras',
   aprovar_compras: 'Aprovar compras',
+  solicitar_servicos: 'Solicitar serviços',
+  aprovar_servicos: 'Aprovar serviços',
+  cadastros_solicitacoes: 'Cadastros de solicitações',
   configurar_bi: 'Configuração do BI',
   conexao_savwin: 'Conexão SavWin',
   ver_log: 'Log de acesso'
@@ -249,7 +252,8 @@ function podeConfigUsuarios() { return temPermissao('gerenciar_usuarios'); }
 function podeConfigVendedores() {
   return temPermissao('acessar_bi') && ['criar_metas', 'alterar_metas', 'excluir_metas'].some(p => temPermissao(p));
 }
-function podeCompras() { return temPermissao('solicitar_compras') || temPermissao('aprovar_compras'); }
+/** Entra no Controle de Solicitações quem tem qualquer permissão de compras, serviços ou cadastros. */
+function podeCompras() { return ['solicitar_compras', 'aprovar_compras', 'solicitar_servicos', 'aprovar_servicos', 'cadastros_solicitacoes'].some(p => temPermissao(p)); }
 function podeConfigBI() { return temPermissao('gerenciar_usuarios') || temPermissao('configurar_bi'); }
 function podeConfigMetas() { return temPermissao('acessar_bi') && ['criar_metas', 'alterar_metas', 'excluir_metas'].some(p => temPermissao(p)); }
 function podeConexaoSavwinUsuarios() { return temPermissao('gerenciar_usuarios') || temPermissao('conexao_savwin'); }
@@ -261,6 +265,7 @@ function montarSubmenuConfig(elemento, ativo) {
   if (!elemento) return;
   const itens = [
     { id: 'usuarios', href: '/usuarios.html', texto: '👤 Usuários', pode: podeConfigUsuarios() },
+    { id: 'grupos', href: '/grupos-usuarios.html', texto: '🧩 Grupos de usuários', pode: podeConfigUsuarios() },
     { id: 'vendedores', href: '/vendedores.html', texto: '👥 Vendedores', pode: podeConfigVendedores() },
     { id: 'bi', href: '/configuracao-bi.html', texto: '📊 Configuração do BI', pode: podeConfigBI() },
     { id: 'savwin', href: '/conexao-savwin-usuarios.html', texto: '🔌 Conexão SavWin', pode: podeConexaoSavwinUsuarios() },
