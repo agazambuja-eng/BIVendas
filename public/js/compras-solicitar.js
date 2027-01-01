@@ -188,7 +188,7 @@ async function preencherMeu(p) {
     corpo.innerHTML = htmlDetalhe(p, det) + `<div class="acesso-botoes">
       ${p.status === 'aguardando' && souEu ? `<button type="button" class="acesso-btn-sec" onclick="mudarStatusMeu(${p.id}, 'cancelado')">Cancelar pedido</button>` : ''}
       ${['comprado', 'parcial'].includes(p.status) && (det.ordens || []).some(o => ['gerado', 'enviado', 'confirmado', 'parcial'].includes(o.status))
-        ? `<a class="acesso-btn" href="/compras-pedidos.html">📥 Receber pelos pedidos de compra</a>` : ''}
+        ? `<a class="acesso-btn" href="/compras-recebimento.html">📥 Receber na tela Recebimento</a>` : ''}
     </div>`;
   } catch (err) {
     corpo.innerHTML = `<p class="acesso-msg erro">${escHTML(err.message)}</p>`;
