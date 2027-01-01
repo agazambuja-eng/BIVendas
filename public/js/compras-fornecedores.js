@@ -40,10 +40,6 @@ function renderizarFornecedores() {
     </tr>`).join('') + `<tr><td colspan="7" style="color:#6b7280; font-size:12px;">${lista.length} fornecedor(es)</td></tr>`;
 }
 
-function mascaraCnpj(el) {
-  const d = el.value.replace(/\D/g, '').slice(0, 14);
-  el.value = d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
-}
 
 function abrirFormFornecedor(id = null) {
   fornEmEdicao = id;
@@ -61,28 +57,9 @@ function abrirFormFornecedor(id = null) {
   $('fNome').focus();
 }
 
-/** Valida e normaliza; devolve {registro} ou {erro}. */
-function registroFornecedor(dados, idAtual = null) {
-  const nome = String(dados.nome || '').trim().replace(/\s+/g, ' ').toUpperCase();
-  if (!nome) return { erro: 'Informe o nome.' };
-  const cnpj = String(dados.cnpj || '').replace(/\D/g, '');
-  if (cnpj && !cnpjValido(cnpj)) return { erro: `CNPJ ${cnpjFormatado(cnpj) || dados.cnpj} inválido (confira os dígitos).` };
-  if (cnpj) {
-    const dup = fornecedores.find(f => f.cnpj === cnpj && f.id !== idAtual);
-    if (dup) return { erro: `Este CNPJ já está cadastrado em ${dup.nome}.` };
-  }
-  const email = String(dados.email || '').trim();
-  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { erro: `E-mail ${email} inválido.` };
-  return { registro: {
-    nome, cnpj: cnpj || null, telefone: String(dados.telefone || '').trim() || null, email: email || null,
-    contato: String(dados.contato || '').trim() || null, observacao: String(dados.observacao || '').trim() || null,
-    ativo: dados.ativo !== false
-  } };
-}
-
 async function salvarFornecedor(e) {
   e.preventDefault();
-  const r = registroFornecedor({ nome: $('fNome').value, cnpj: $('fCnpj').value, telefone: $('fTel').value, email: $('fEmail').value,
+  const r = registroFornecedor(fornecedores, { nome: $('fNome').value, cnpj: $('fCnpj').value, telefone: $('fTel').value, email: $('fEmail').value,
     contato: $('fContato').value, observacao: $('fObs').value, ativo: $('fAtivo').checked }, fornEmEdicao);
   if (r.erro) return mensagem('msgFormForn', r.erro, 'erro');
   $('btnSalvarForn').disabled = true;
@@ -177,7 +154,7 @@ function processarFornecedores(linhas) {
     const cnpj = cel(c, 'cnpj').replace(/\D/g, '');
     const nome = cel(c, 'nome').replace(/\s+/g, ' ').toUpperCase();
     const atual = porId.get(cel(c, 'id')) || (cnpj && porCnpj.get(cnpj)) || porNome.get(nome) || null;
-    const r = registroFornecedor({ nome, cnpj, telefone: cel(c, 'telefone'), email: cel(c, 'email'), contato: cel(c, 'contato'), observacao: cel(c, 'observacao'),
+    const r = registroFornecedor(fornecedores, { nome, cnpj, telefone: cel(c, 'telefone'), email: cel(c, 'email'), contato: cel(c, 'contato'), observacao: cel(c, 'observacao'),
       ativo: ativo === null ? (atual ? atual.ativo : true) : ativo }, atual ? atual.id : null);
     if (r.erro) { erros.push(`linha ${n + 2}: ${r.erro}`); return; }
     vistos.set(atual ? 'id:' + atual.id : (cnpj ? 'cnpj:' + cnpj : 'nome:' + nome), { ...r.registro, id: atual ? atual.id : null });

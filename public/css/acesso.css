@@ -700,3 +700,24 @@ span.tc-v { display: contents; }
   .cp-preco { width: 100%; }
   .cp-acoes-oc button { flex: 1 1 100%; }
 }
+.cp-btn-mais { margin-left: 4px; width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--borda); background: transparent; color: var(--azul); font-size: 16px; font-weight: 700; cursor: pointer; vertical-align: middle; }
+.cp-btn-mais:hover { border-color: var(--azul); }
+.compras-escuro .cp-btn-mais { border-color: var(--borda-campo); }
+@media (max-width: 640px) { table.tc td .cp-sel-forn { width: calc(100% - 40px); } }
+
+/* Recebimento */
+.cp-secao { margin: 18px 0 8px; font-size: 16px; }
+.cp-secao small { font-weight: normal; opacity: .7; }
+.cp-rc-lista { display: flex; flex-direction: column; gap: 8px; }
+.cp-rc-card { border: 1px solid var(--borda); border-radius: 10px; background: var(--painel, #fff); }
+.cp-rc-card.aberto { border-color: var(--azul); }
+.cp-rc-topo { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cp-rc-titulo { flex: 1; min-width: 0; }
+.cp-rc-titulo small { display: block; opacity: .75; margin-top: 2px; }
+.cp-rc-corpo { padding: 0 14px 14px; }
+.cp-item-ok td { opacity: .6; }
+.compras-escuro .cp-rc-card { border-color: var(--borda-campo); }
+.compras-escuro .cp-rc-card.aberto { border-color: #5ee7ff; }
+@media (max-width: 640px) { .cp-rc-topo { flex-wrap: wrap; } .cp-rc-titulo { flex: 1 1 calc(100% - 30px); } .cp-rc-topo > .st { margin-left: 22px; } .cp-rc-corpo .acesso-botoes button { flex: 1 1 100%; } }
+.cp-rc-nota { margin-top: 10px; padding: 12px; }
+.cp-rc-nota label > input { width: 100%; min-width: 0; }

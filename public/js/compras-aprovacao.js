@@ -146,7 +146,55 @@ function seletorFornecedor(i) {
   return `<select class="cp-sel-forn" data-forn="${i.id}" aria-label="Fornecedor de ${escHTML(i.produto_nome)}">
       <option value="">— escolher —</option>
       ${lista.map(f => `<option value="${f.id}" ${f.id === escolhido ? 'selected' : ''}>${escHTML(f.nome)}</option>`).join('')}
-    </select>${info ? `<small class="cp-sug-forn">${info}</small>` : ''}`;
+    </select><button type="button" class="cp-btn-mais" onclick="abrirNovoFornAprov(${i.id})" title="Incluir um fornecedor novo" aria-label="Incluir fornecedor">＋</button>${info ? `<small class="cp-sug-forn">${info}</small>` : ''}`;
+}
+
+/** Relê os fornecedores e refaz as opções das listas abertas, sem perder o que já foi escolhido. */
+async function carregarFornecedoresAprov() {
+  const fr = await supabaseBI.from('fornecedores').select('id, nome, cnpj, ativo').order('nome');
+  if (fr.error) return fr.error;
+  todosFornecedores = fr.data || [];
+  fornecedoresAtivos = todosFornecedores.filter(f => f.ativo);
+  atualizarListasForn();
+  return null;
+}
+
+function atualizarListasForn() {
+  document.querySelectorAll('#painelDetalhe select[data-forn]').forEach(sel => {
+    const atual = sel.value ? Number(sel.value) : null;
+    const lista = fornecedoresAtivos.slice();
+    if (atual && !lista.some(f => f.id === atual)) { const f = todosFornecedores.find(x => x.id === atual); if (f) lista.push(f); }
+    sel.innerHTML = '<option value="">— escolher —</option>' + lista.map(f => `<option value="${f.id}" ${f.id === atual ? 'selected' : ''}>${escHTML(f.nome)}</option>`).join('');
+  });
+}
+
+// ---------------------------------------------------------- incluir fornecedor sem sair da aprovação
+let itemNovoForn = null;
+function abrirNovoFornAprov(itemId) {
+  itemNovoForn = itemId;
+  ['nfNome', 'nfCnpj', 'nfTel', 'nfEmail', 'nfContato'].forEach(id => { $(id).value = ''; });
+  mensagem('msgNovoForn', '');
+  $('modalNovoForn').style.display = 'flex';
+  $('nfNome').focus();
+}
+
+async function salvarNovoFornAprov(e) {
+  e.preventDefault();
+  const r = registroFornecedor(todosFornecedores, { nome: $('nfNome').value, cnpj: $('nfCnpj').value, telefone: $('nfTel').value, email: $('nfEmail').value, contato: $('nfContato').value });
+  if (r.erro) return mensagem('msgNovoForn', r.erro, 'erro');
+  const mesmoNome = todosFornecedores.find(f => f.nome === r.registro.nome);
+  if (mesmoNome && !confirm(`Já existe um fornecedor chamado ${mesmoNome.nome}. Incluir outro com o mesmo nome?`)) return;
+  $('btnSalvarNovoForn').disabled = true;
+  const { data, error } = await supabaseBI.from('fornecedores').insert(r.registro).select('id, nome, cnpj, ativo');
+  $('btnSalvarNovoForn').disabled = false;
+  if (error) return mensagem('msgNovoForn', 'Erro ao incluir: ' + (/duplicate|unique/i.test(error.message || '') ? 'CNPJ já cadastrado.' : erroBanco(error)), 'erro');
+  const novo = data && data[0];
+  $('modalNovoForn').style.display = 'none';
+  await carregarFornecedoresAprov();
+  const sel = document.querySelector(`#painelDetalhe select[data-forn="${itemNovoForn}"]`);
+  if (novo && sel) sel.value = String(novo.id);
+  if (typeof registrarLog === 'function') registrarLog('fornecedor_incluir', { nome: r.registro.nome, origem: 'aprovacao' });
+  mensagem('msgAprovacao', `Fornecedor ${escHTML(r.registro.nome)} incluído${sel ? ' e escolhido no item' : ''}. Os dados completos podem ser ajustados em Compras › Fornecedores.`, 'ok');
 }
 
 function fornecedoresEscolhidos() {
@@ -207,11 +255,16 @@ async function decidir(aprovar) {
 (async () => {
   await iniciarPaginaCompras('aprovacao', () => temPermissao('aprovar_compras'));
   try { lojasTodas = await lojasCompras(); } catch (err) { mensagem('msgAprovacao', err.message, 'erro'); }
-  const fr = await supabaseBI.from('fornecedores').select('id, nome, ativo').order('nome');
-  todosFornecedores = fr.data || [];
-  fornecedoresAtivos = todosFornecedores.filter(f => f.ativo);
-  if (fr.error) mensagem('msgAprovacao', 'Fornecedores indisponíveis: ' + erroBanco(fr.error) + ' (rode database/18_compras_fornecedores_pedidos.sql)', 'erro');
-  else if (!fornecedoresAtivos.length) mensagem('msgAprovacao', 'Nenhum fornecedor cadastrado: cadastre em Compras › Fornecedores para gerar os pedidos de compra.', 'erro');
+  const erroForn = await carregarFornecedoresAprov();
+  if (erroForn) mensagem('msgAprovacao', 'Fornecedores indisponíveis: ' + erroBanco(erroForn) + ' (rode database/18_compras_fornecedores_pedidos.sql)', 'erro');
+  else if (!fornecedoresAtivos.length) mensagem('msgAprovacao', 'Nenhum fornecedor cadastrado ainda: use o ＋ ao lado do fornecedor de cada item para incluir.', 'info');
+  // voltou de outra aba (ex.: cadastrou fornecedor em Compras › Fornecedores): atualiza as listas sozinho
+  let ultimaLeitura = Date.now();
+  const reler = () => { if (document.visibilityState === 'visible' && Date.now() - ultimaLeitura > 3000) { ultimaLeitura = Date.now(); carregarFornecedoresAprov(); } };
+  document.addEventListener('visibilitychange', reler);
+  window.addEventListener('focus', reler);
+  $('formNovoForn').addEventListener('submit', salvarNovoFornAprov);
+  $('nfCnpj').addEventListener('input', e => mascaraCnpj(e.target));
   $('fLoja').innerHTML = '<option value="">Todas as lojas</option>' + lojasTodas.map(l => `<option value="${l.codigo}">${escHTML(nomeLojaCompras(lojasTodas, l.codigo))}</option>`).join('');
   await carregarPedidos();
 })();

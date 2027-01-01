@@ -1,9 +1,7 @@
 /**
- * Pedidos de compra (um por loja + fornecedor) e recebimento.
- * Gestor (aprovar_compras): PDF para o fornecedor, enviado, preços confirmados, receber,
- *   encerrar saldo, cancelar e lançar os valores da nota (histórico de preços).
- * Loja (solicitar_compras): recebe contra o pedido de compra (quantidade por item e nº da nota).
- *   A loja não vê valores (as tabelas de preço só abrem para quem aprova compras).
+ * Pedidos de compra (um por loja + fornecedor) — quem aprova compras.
+ * PDF para o fornecedor, enviado, preços confirmados, encerrar saldo, cancelar e lançar os
+ * valores da nota (histórico de preços). O recebimento é na tela Recebimento (compras-recebimento).
  */
 
 let ordens = [];
@@ -13,7 +11,7 @@ let recebPorOrdem = {};        // ordem_id -> [{id, nf_numero, ...}]
 let valoresLancados = new Set(); // recebimento_id com valores lançados
 let ordemAberta = null;
 let detOC = null;              // detalhe da ordem aberta
-let modoOC = '';               // '', 'receber', 'precos', 'nf:<recebimento_id>'
+let modoOC = '';               // '', 'precos', 'nf:<recebimento_id>'
 const gestorOC = () => temPermissao('aprovar_compras');
 
 async function carregarOrdens() {
@@ -144,7 +142,7 @@ function desenharOrdem() {
   // itens
   const precoCol = g && modoOC === 'precos';
   const mostraPreco = g && (Object.keys(d.precoOrdem).length || precoCol);
-  const receber = modoOC === 'receber';
+  const receber = false;
   const linhas = d.itens.map(i => {
     const saldo = Math.max(0, Number(i.qtd) - Number(i.qtd_recebida));
     const ult = d.ultimo[i.produto_id];
@@ -168,16 +166,7 @@ function desenharOrdem() {
 
   // formulários
   let form = '';
-  if (receber) {
-    form = `<div class="cp-form-receber">
-      <div class="cp-cabecalho">
-        <label>Nº da nota fiscal * <input type="text" id="recNF" maxlength="30" inputmode="numeric" placeholder="ex.: 12345"></label>
-        <label>Data da nota <input type="date" id="recData" value="${new Date().toISOString().slice(0, 10)}"></label>
-        <label class="cp-col2">Observação <input type="text" id="recObs" maxlength="200" placeholder="ex.: 2 vieram quebrados, faltou 1 caixa"></label>
-      </div>
-      <p class="acesso-ajuda" style="margin:6px 0 0">A quantidade já vem com o saldo de cada item: corrija só o que veio diferente. Faltando algo, o pedido fica <b>recebido parcial</b> e o restante pode ser recebido depois.</p>
-      <div class="acesso-botoes"><button type="button" class="acesso-btn-sec" onclick="modoOC=''; desenharOrdem()">Cancelar</button>
-        <button type="button" class="acesso-btn" onclick="confirmarRecebimento()">Confirmar recebimento</button></div></div>`;
+  if (false) {
   } else if (precoCol) {
     form = `<label style="display:block;margin-top:8px">Observação (opcional) <input type="text" id="precoObs" maxlength="200" placeholder="ex.: preços por WhatsApp, prazo 5 dias"></label>
       <div class="acesso-botoes"><button type="button" class="acesso-btn-sec" onclick="modoOC=''; desenharOrdem()">Cancelar</button>
@@ -191,13 +180,12 @@ function desenharOrdem() {
     if (g) acoes.push(b('📄 PDF para o fornecedor', 'gerarPDF()'));
     if (g && o.status === 'gerado') acoes.push(b('📤 Marcar enviado', "marcarOrdem('enviado')", 'acesso-btn'));
     if (g && ['gerado', 'enviado', 'confirmado'].includes(o.status)) acoes.push(b(o.status === 'confirmado' ? '💲 Alterar preços confirmados' : '💲 Registrar preços confirmados', "modoOC='precos'; desenharOrdem()"));
-    if (aberto) acoes.push(b(o.status === 'parcial' ? '📥 Receber restante' : '📥 Receber', "modoOC='receber'; desenharOrdem()", o.status === 'gerado' && g ? 'acesso-btn-sec' : 'acesso-btn'));
+    if (aberto) acoes.push(`<a class="acesso-btn-sec" href="/compras-recebimento.html?id=${o.id}">📥 ${o.status === 'parcial' ? 'Receber o restante' : 'Receber'} (tela Recebimento)</a>`);
     if (g && o.status === 'parcial') acoes.push(b('Encerrar saldo', 'encerrarSaldo()'));
     if (g && ['gerado', 'enviado', 'confirmado'].includes(o.status)) acoes.push(b('Cancelar pedido de compra', 'cancelarOrdem()', 'acesso-btn-sec cp-btn-reprovar'));
   }
 
   painel().innerHTML = cab + `
-    ${!g && o.status === 'gerado' ? '<p class="cp-obs">Este pedido de compra ainda não foi enviado ao fornecedor pelo comprador. Se a mercadoria já chegou, pode receber normalmente.</p>' : ''}
     ${tabela}${form}
     <div id="msgOrdem" class="acesso-msg"></div>
     ${acoes.length ? `<div class="acesso-botoes cp-acoes-oc">${acoes.join('')}</div>` : ''}
@@ -294,28 +282,6 @@ function salvarPrecosConfirmados() {
   return chamar('compras_ordem_confirmar', { p_ordem: o.id, p_itens: itens, p_detalhe: $('precoObs').value.trim() }, `Preços confirmados do ${numeroOrdem(o)} salvos.`);
 }
 
-async function confirmarRecebimento() {
-  const o = ordens.find(x => x.id === ordemAberta);
-  const nf = $('recNF').value.trim();
-  if (!nf) return mensagem('msgOrdem', 'Informe o número da nota fiscal.', 'erro');
-  const itens = [];
-  let ruim = false, mais = [];
-  document.querySelectorAll('#painelOC input[data-receber]').forEach(inp => {
-    const v = numeroBR(inp.value);
-    if (Number.isNaN(v) || (v !== null && v < 0)) ruim = true;
-    if (v) {
-      const i = detOC.itens.find(x => x.id === Number(inp.dataset.receber));
-      if (i && Number(i.qtd_recebida) + v > Number(i.qtd)) mais.push(i.produto_nome);
-      itens.push({ id: Number(inp.dataset.receber), qtd: v });
-    }
-  });
-  if (ruim) return mensagem('msgOrdem', 'Confira as quantidades.', 'erro');
-  if (!itens.length) return mensagem('msgOrdem', 'Informe a quantidade recebida de pelo menos um item.', 'erro');
-  if (!confirm(`Confirmar o recebimento da NF ${nf} no ${numeroOrdem(o)}?` + (mais.length ? `\n\nAtenção: veio MAIS do que o pedido em: ${mais.join(', ')}.` : ''))) return;
-  const r = await chamar('compras_receber', { p_ordem: o.id, p_nf: nf, p_nf_data: $('recData').value || null, p_obs: $('recObs').value.trim(), p_itens: itens }, `Recebimento da NF ${nf} registrado no ${numeroOrdem(o)}.`);
-  if (r && typeof registrarLog === 'function') registrarLog('compra_recebida', { ordem: numeroOrdem(o), nf });
-}
-
 function lancarNF(recId) {
   const itens = [];
   let ruim = false;
@@ -394,12 +360,7 @@ async function gerarPDF() {
 }
 
 (async () => {
-  await iniciarPaginaCompras('pedidos', () => podeCompras());
-  if (!gestorOC()) {
-    $('subtituloPedidos').textContent = 'recebimento';
-    document.title = 'Recebimento · Controle de Solicitações de Compras';
-    $('ocStatus').querySelector('option[value="semvalores"]').remove();
-  }
+  await iniciarPaginaCompras('pedidos', () => temPermissao('aprovar_compras'));
   try { lojasOC = await lojasCompras(); } catch (err) { mensagem('msgOC', err.message, 'erro'); }
   $('ocLoja').innerHTML = '<option value="">Todas as lojas</option>' + lojasOC.map(l => `<option value="${l.codigo}">${escHTML(nomeLojaCompras(lojasOC, l.codigo))}</option>`).join('');
   if (lojasOC.length === 1) $('ocLoja').value = String(lojasOC[0].codigo);

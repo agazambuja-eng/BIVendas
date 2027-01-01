@@ -40,8 +40,13 @@
       </a>
       <a class="inicio-opcao aprovacao" id="opcaoPedidos" href="/compras-pedidos.html" style="display: none;">
         <div class="icone">📄</div>
-        <h2 id="tituloPedidos">Pedidos de compra</h2>
-        <p id="descPedidos">Um por fornecedor: PDF, envio, preços confirmados, recebimento na loja e valores da nota.</p>
+        <h2>Pedidos de compra</h2>
+        <p>Um por fornecedor: PDF, envio, preços confirmados e valores da nota.</p>
+      </a>
+      <a class="inicio-opcao solicitar" id="opcaoRecebimento" href="/compras-recebimento.html" style="display: none;">
+        <div class="icone">📥</div>
+        <h2>Recebimento</h2>
+        <p>Na loja: conferir a entrega do fornecedor contra o pedido de compra e informar a nota.</p>
       </a>
     </div>
     <div id="resumoCompras" class="cp-resumo-hub" style="display: none;"></div>
@@ -63,8 +68,8 @@
       $('opcaoSolicitar').style.display = temPermissao('solicitar_compras') ? '' : 'none';
       $('opcaoAprovacao').style.display = aprova ? '' : 'none';
       $('opcaoFornecedores').style.display = aprova ? '' : 'none';
-      $('opcaoPedidos').style.display = '';
-      if (!aprova) { $('tituloPedidos').textContent = 'Recebimento'; $('descPedidos').textContent = 'Receber na loja contra o pedido de compra: quantidade de cada item e número da nota.'; }
+      $('opcaoPedidos').style.display = aprova ? '' : 'none';
+      $('opcaoRecebimento').style.display = '';
       if (!aprova) $('descCatalogo').textContent = 'Consultar os produtos que podem ser pedidos (só o gestor cadastra).';
 
       // resumo rápido das situações (o que o usuário enxerga)

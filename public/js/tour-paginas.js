@@ -6,7 +6,7 @@
  * Depende de tour.js (Tour.iniciar) e auth.js (perfilAtual, temPermissao).
  */
 (function () {
-  const VERSAO = 2;
+  const VERSAO = 3;
   const pagina = (location.pathname.split('/').pop() || 'index.html').replace('.html', '') || 'index';
   const sel = s => () => document.querySelector(s);
   const label = id => () => { const e = document.getElementById(id); return e && (e.closest('label') || e); };
@@ -81,7 +81,8 @@
       { alvo: '#opcaoFornecedores', titulo: '🏭 Fornecedores', texto: 'Cadastro de fornecedores: só o nome é obrigatório.' },
       { alvo: '#opcaoSolicitar', titulo: '📝 Solicitação', texto: 'A loja monta a solicitação sem precisar saber de quem vai comprar.' },
       { alvo: '#opcaoAprovacao', titulo: '✅ Aprovação', texto: 'Ajustar quantidades, escolher o fornecedor de cada item e gerar os pedidos de compra.' },
-      { alvo: '#opcaoPedidos', titulo: '📄 Pedidos de compra', texto: 'PDF para o fornecedor, preços confirmados, recebimento na loja (nº da nota) e valores da nota para o histórico de preços.' },
+      { alvo: '#opcaoPedidos', titulo: '📄 Pedidos de compra', texto: 'PDF para o fornecedor, preços confirmados e valores da nota para o histórico de preços.' },
+      { alvo: '#opcaoRecebimento', titulo: '📥 Recebimento', texto: 'Na loja: quando o fornecedor entregar, conferir os itens contra o pedido de compra e informar a nota.' },
       { alvo: '#resumoCompras', titulo: '🔢 Resumo', texto: 'Quantos pedidos estão em cada situação.' },
       comoUsar
     ],
@@ -112,6 +113,7 @@
       { alvo: '#fStatus', titulo: '🔎 Filtros', texto: 'Situação, loja e busca por número da solicitação ou nome.' },
       { alvo: sel('#listaPedidos > *'), titulo: '📋 Solicitações', texto: 'Clique na solicitação para ver os itens.' },
       { alvo: sel('.cp-sel-forn'), titulo: '🏭 Fornecedor de cada item', texto: 'Já vem com o último fornecedor usado para o produto e o último preço pago. Troque se quiser.' },
+      { alvo: sel('.cp-btn-mais'), titulo: '＋ Fornecedor novo', texto: 'Não achou na lista? Inclua aqui mesmo (só o nome é obrigatório); ele já fica escolhido no item. Se cadastrar em outra aba, a lista se atualiza sozinha quando você voltar.' },
       { alvo: '#painelDetalhe', titulo: '🧾 Aprovar e gerar', texto: 'Ajuste as quantidades e clique em <b>Aprovar e gerar pedidos de compra</b>: sai um pedido por fornecedor. Item sem fornecedor fica para gerar depois, nesta mesma tela.' },
       comoUsar
     ],
@@ -123,26 +125,25 @@
       { alvo: sel('[onclick="exportarFornecedores()"]'), titulo: '⬇⬆ Planilha', texto: 'Exporte, preencha e importe de volta. id vazio = novo; com id = altera. Nada é apagado.' },
       comoUsar
     ],
-    'compras-pedidos': () => {
-      const g = typeof temPermissao === 'function' && temPermissao('aprovar_compras');
-      return g ? [
-        { titulo: '📄 Pedidos de compra', texto: `Um pedido por loja e fornecedor, gerado na aprovação. ${dica()}` },
-        submenuCompras,
-        { alvo: '#contadoresOC', titulo: '🔢 Situação', texto: 'A enviar ao fornecedor, aguardando entrega, recebidos parcial e notas sem valores lançados. Clique para filtrar.' },
-        { alvo: '#ocStatus', titulo: '🔎 Filtros', texto: 'Situação, loja, fornecedor e busca por número do pedido ou da nota.' },
-        { alvo: sel('#listaOrdens > *'), titulo: '📋 Pedidos', texto: 'Clique no pedido de compra para abrir.' },
-        { alvo: sel('.cp-acoes-oc'), titulo: '⚙️ Ações', texto: '<b>📄 PDF</b> para enviar ao fornecedor → <b>📤 Marcar enviado</b> → <b>💲 Preços confirmados</b> (opcional, quando o fornecedor responde) → a loja <b>📥 Recebe</b>. Faltou algo? Fica parcial; se não vier mais, <b>Encerrar saldo</b>.' },
-        { alvo: sel('.cp-receb'), titulo: '💲 Valores da nota', texto: 'Depois do recebimento, lance o preço de cada item, frete e desconto. Isso forma o histórico de preços usado nas próximas aprovações.' },
-        comoUsar
-      ] : [
-        { titulo: '📥 Recebimento', texto: `Quando o fornecedor entregar, confira contra o pedido de compra. ${dica()}` },
-        submenuCompras,
-        { alvo: '#contadoresOC', titulo: '🔢 Situação', texto: 'A receber, recebidos parcial e recebidos.' },
-        { alvo: sel('#listaOrdens > *'), titulo: '📋 Pedidos da sua loja', texto: 'Clique no pedido de compra do fornecedor que entregou.' },
-        { alvo: sel('.cp-acoes-oc'), titulo: '📥 Receber', texto: 'Clique em <b>Receber</b>: a quantidade já vem preenchida, corrija só o que veio diferente, informe o número da nota e confirme. Faltando algo, o pedido fica parcial e o restante é recebido depois.' },
-        comoUsar
-      ];
-    },
+    'compras-pedidos': () => [
+      { titulo: '📄 Pedidos de compra', texto: `Um pedido por loja e fornecedor, gerado na aprovação. ${dica()}` },
+      submenuCompras,
+      { alvo: '#contadoresOC', titulo: '🔢 Situação', texto: 'A enviar ao fornecedor, aguardando entrega, recebidos parcial e notas sem valores lançados. Clique para filtrar.' },
+      { alvo: '#ocStatus', titulo: '🔎 Filtros', texto: 'Situação, loja, fornecedor e busca por número do pedido ou da nota.' },
+      { alvo: sel('#listaOrdens > *'), titulo: '📋 Pedidos', texto: 'Clique no pedido de compra para abrir.' },
+      { alvo: sel('.cp-acoes-oc'), titulo: '⚙️ Ações', texto: '<b>📄 PDF</b> para enviar ao fornecedor → <b>📤 Marcar enviado</b> → <b>💲 Preços confirmados</b> (opcional) → a loja recebe na tela <b>📥 Recebimento</b>. Faltou algo? Fica parcial; se não vier mais, <b>Encerrar saldo</b>.' },
+      { alvo: sel('.cp-receb'), titulo: '💲 Valores da nota', texto: 'Depois do recebimento, lance o preço de cada item, frete e desconto. Isso forma o histórico de preços usado nas próximas aprovações.' },
+      comoUsar
+    ],
+    'compras-recebimento': () => [
+      { titulo: '📥 Recebimento', texto: `Quando o fornecedor entregar na loja, confira contra o pedido de compra. ${dica()}` },
+      submenuCompras,
+      { alvo: '#rcBusca', titulo: '🔎 Achar o pedido', texto: 'Busque pelo número do pedido de compra, pelo fornecedor ou pela nota.' },
+      { alvo: sel('#listaAReceber .cp-rc-card'), titulo: '📦 A receber', texto: 'Cada cartão é um pedido de compra aguardando entrega. Toque no do fornecedor que chegou.' },
+      { alvo: sel('#rcNF'), titulo: '🧾 Conferir e confirmar', texto: 'A quantidade já vem com o que falta: corrija só o que veio diferente, informe o número da nota e confirme. Faltando algo, o pedido fica parcial e o restante é recebido depois.' },
+      { alvo: '#listaRecebidos', titulo: '✅ Recebidos', texto: 'O que a loja recebeu nos últimos 30 dias, com a nota e quem recebeu.' },
+      comoUsar
+    ],
     'metas-config': () => (typeof mcTourPassos === 'function' ? mcTourPassos() : [])
   };
 

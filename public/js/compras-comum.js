@@ -114,7 +114,8 @@ function montarSubmenuCompras(ativo) {
     { id: 'fornecedores', href: '/compras-fornecedores.html', texto: '🏭 Fornecedores', pode: temPermissao('aprovar_compras') },
     { id: 'solicitar', href: '/compras-solicitar.html', texto: '📝 Solicitação', pode: temPermissao('solicitar_compras') },
     { id: 'aprovacao', href: '/compras-aprovacao.html', texto: '✅ Aprovação', pode: temPermissao('aprovar_compras') },
-    { id: 'pedidos', href: '/compras-pedidos.html', texto: temPermissao('aprovar_compras') ? '📄 Pedidos de compra' : '📥 Recebimento', pode: podeCompras() }
+    { id: 'pedidos', href: '/compras-pedidos.html', texto: '📄 Pedidos de compra', pode: temPermissao('aprovar_compras') },
+    { id: 'recebimento', href: '/compras-recebimento.html', texto: '📥 Recebimento', pode: podeCompras() }
   ].filter(i => i.pode);
   el.innerHTML = `<a href="/compras.html" class="submenu-raiz">🛒 Compras</a><span class="submenu-sep">›</span>` +
     itens.map(i => `<a href="${i.href}" class="submenu-item ${i.id === ativo ? 'ativo' : ''}">${i.texto}</a>`).join('');
@@ -125,7 +126,7 @@ async function iniciarPaginaCompras(ativo, permitido) {
   await exigirLogin();
   montarBarraUsuario($('barraUsuario'));
   if (!permitido()) {
-    location.replace('/inicio.html?semAcesso=' + (['aprovacao', 'fornecedores'].includes(ativo) ? 'aprovar_compras' : 'solicitar_compras'));
+    location.replace('/inicio.html?semAcesso=' + (['aprovacao', 'fornecedores', 'pedidos'].includes(ativo) ? 'aprovar_compras' : 'solicitar_compras'));
     return new Promise(() => {});
   }
   montarSubmenuCompras(ativo);
@@ -221,3 +222,29 @@ function carregarSheetJS() {
   });
   return sheetJS;
 }
+
+// ---------------------------------------------------------- fornecedores (validação comum)
+function mascaraCnpj(el) {
+  const d = el.value.replace(/\D/g, '').slice(0, 14);
+  el.value = d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+}
+
+/** Valida e normaliza; devolve {registro} ou {erro}. */
+function registroFornecedor(lista, dados, idAtual = null) {
+  const nome = String(dados.nome || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  if (!nome) return { erro: 'Informe o nome.' };
+  const cnpj = String(dados.cnpj || '').replace(/\D/g, '');
+  if (cnpj && !cnpjValido(cnpj)) return { erro: `CNPJ ${cnpjFormatado(cnpj) || dados.cnpj} inválido (confira os dígitos).` };
+  if (cnpj) {
+    const dup = lista.find(f => f.cnpj === cnpj && f.id !== idAtual);
+    if (dup) return { erro: `Este CNPJ já está cadastrado em ${dup.nome}.` };
+  }
+  const email = String(dados.email || '').trim();
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { erro: `E-mail ${email} inválido.` };
+  return { registro: {
+    nome, cnpj: cnpj || null, telefone: String(dados.telefone || '').trim() || null, email: email || null,
+    contato: String(dados.contato || '').trim() || null, observacao: String(dados.observacao || '').trim() || null,
+    ativo: dados.ativo !== false
+  } };
+}
+

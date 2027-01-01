@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recebimento · Controle de Solicitações de Compras</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+  <link rel="stylesheet" href="/css/acesso.css">
+  <link rel="stylesheet" href="/css/tour.css">
+</head>
+<body class="acesso-pagina compras-escuro">
+  <header class="acesso-topo so-logado">
+    <h1>Controle de Solicitações de Compras<span>recebimento</span></h1>
+    <nav class="barra-usuario" id="barraUsuario"></nav>
+  </header>
+  <nav class="submenu-config cp-largo so-logado" id="submenuCompras"></nav>
+
+  <main class="acesso-conteudo cp-largo so-logado">
+    <div class="usuarios-cabecalho">
+      <h2>📥 Recebimento</h2>
+      <div class="usuarios-filtros">
+        <label class="cp-oculto" for="rcLoja">Loja</label>
+        <select id="rcLoja" onchange="renderizarRecebimento()"><option value="">Todas as lojas</option></select>
+        <label class="cp-oculto" for="rcBusca">Buscar</label>
+        <input type="search" id="rcBusca" placeholder="Nº do pedido de compra, fornecedor ou NF" oninput="renderizarRecebimento()">
+      </div>
+    </div>
+    <p class="acesso-ajuda" style="margin: 0 0 12px;">Quando o fornecedor entregar, abra o pedido de compra dele, confira os itens e informe o número da nota. A quantidade já vem preenchida com o que falta: corrija só o que veio diferente.</p>
+    <div id="msgRc" class="acesso-msg"></div>
+
+    <h3 class="cp-secao">A receber <small id="qtdAReceber"></small></h3>
+    <div id="listaAReceber" class="cp-rc-lista"><p class="acesso-ajuda">Carregando...</p></div>
+
+    <h3 class="cp-secao">Recebidos nos últimos 30 dias <small id="qtdRecebidos"></small></h3>
+    <div id="listaRecebidos" class="cp-rc-lista"></div>
+  </main>
+
+  <script src="/js/supabase-config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/tour.js"></script>
+  <script src="/js/tour-paginas.js"></script>
+  <script src="/js/tabela-cartao.js"></script>
+  <script src="/js/compras-comum.js"></script>
+  <script src="/js/compras-recebimento.js"></script>
+</body>
+</html>
