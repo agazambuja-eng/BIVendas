@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Catálogo de compras · Controle de Solicitações de Compras</title>
+  <title>Produtos · Controle de Solicitações</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
   <link rel="stylesheet" href="/css/acesso.css">
@@ -11,14 +11,14 @@
 </head>
 <body class="acesso-pagina compras-escuro">
   <header class="acesso-topo so-logado">
-    <h1>Controle de Solicitações de Compras<span>catálogo de compras</span></h1>
+    <h1>Controle de Solicitações<span>cadastro de produtos</span></h1>
     <nav class="barra-usuario" id="barraUsuario"></nav>
   </header>
   <nav class="submenu-config cp-largo so-logado" id="submenuCompras"></nav>
 
   <main class="acesso-conteudo cp-largo so-logado">
     <div class="usuarios-cabecalho">
-      <h2>Catálogo de compras</h2>
+      <h2>📦 Cadastro de produtos</h2>
       <div class="usuarios-filtros">
         <select id="filtroCategoria" onchange="renderizarCatalogo()"><option value="">Todas as categorias</option></select>
         <input type="search" id="buscaCatalogo" placeholder="Buscar código ou nome..." oninput="renderizarCatalogo()">

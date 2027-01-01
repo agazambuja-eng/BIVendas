@@ -743,3 +743,16 @@ span.tc-v { display: contents; }
 .compras-escuro .cp-lupa-grupo { background: var(--painel2); color: #c9cff5; }
 @media (max-width: 640px) { .cp-modal-catalogo { max-height: 92vh; } .cp-lupa-filtros select { flex: 1 1 100%; } }
 .cp-lupa-filtros input, .cp-lupa-filtros select { padding: 10px 12px; border-radius: 8px; font: inherit; font-size: 14px; border: 1px solid var(--borda-campo, #c9d1da); }
+
+/* Controle de Solicitações: hub em grupos e menu em dois níveis */
+.cp-hub-grupo { margin-bottom: 22px; }
+.cp-hub-titulo { font-size: 17px; margin: 18px 0 10px; font-family: 'Space Grotesk', Inter, sans-serif; }
+.cp-hub .inicio-opcoes { margin-top: 0; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.submenu-dois-niveis { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.submenu-grupos, .submenu-itens { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.submenu-grupo { padding: 7px 14px; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 14px; color: inherit; border: 1px solid transparent; }
+.submenu-grupo.ativo { border-color: var(--azul); color: var(--azul); }
+.submenu-itens { padding-left: 4px; }
+.compras-escuro .submenu-grupo { color: #c9cff5; }
+.compras-escuro .submenu-grupo.ativo { color: #5ee7ff; border-color: #5ee7ff; background: rgba(94,231,255,.08); }
+@media (max-width: 640px) { .submenu-grupo { padding: 6px 10px; font-size: 13px; } }

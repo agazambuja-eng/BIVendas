@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Controle de Solicitações de Compras</title>
+  <title>Controle de Solicitações</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
   <link rel="stylesheet" href="/css/acesso.css">
@@ -11,45 +11,76 @@
 </head>
 <body class="acesso-pagina compras-escuro">
   <header class="acesso-topo so-logado">
-    <h1>Controle de Solicitações de Compras</h1>
+    <h1>Controle de Solicitações</h1>
     <nav class="barra-usuario" id="barraUsuario"></nav>
   </header>
 
-  <main class="acesso-conteudo so-logado">
+  <main class="acesso-conteudo so-logado cp-hub">
     <p class="inicio-sub">Escolha para onde ir:</p>
-    <div class="inicio-opcoes">
-      <a class="inicio-opcao catalogo" id="opcaoCatalogo" href="/compras-catalogo.html" style="display: none;">
-        <div class="icone">📦</div>
-        <h2>Catálogo de compras</h2>
-        <p id="descCatalogo">Produtos padronizados que as lojas podem pedir: código, nome, categoria e unidade.</p>
-      </a>
-      <a class="inicio-opcao catalogo" id="opcaoFornecedores" href="/compras-fornecedores.html" style="display: none;">
-        <div class="icone">🏭</div>
-        <h2>Fornecedores</h2>
-        <p>Cadastro de fornecedores usados nos pedidos de compra.</p>
-      </a>
-      <a class="inicio-opcao solicitar" id="opcaoSolicitar" href="/compras-solicitar.html" style="display: none;">
-        <div class="icone">📝</div>
-        <h2>Solicitação</h2>
-        <p>Nova solicitação da loja e acompanhamento das suas solicitações até o recebimento.</p>
-      </a>
-      <a class="inicio-opcao aprovacao" id="opcaoAprovacao" href="/compras-aprovacao.html" style="display: none;">
-        <div class="icone">✅</div>
-        <h2>Aprovação</h2>
-        <p>Solicitações de todas as lojas: ajustar quantidades, escolher o fornecedor de cada item e gerar os pedidos de compra.</p>
-      </a>
-      <a class="inicio-opcao aprovacao" id="opcaoPedidos" href="/compras-pedidos.html" style="display: none;">
-        <div class="icone">📄</div>
-        <h2>Pedidos de compra</h2>
-        <p>Um por fornecedor: PDF, envio, preços confirmados e valores da nota.</p>
-      </a>
-      <a class="inicio-opcao solicitar" id="opcaoRecebimento" href="/compras-recebimento.html" style="display: none;">
-        <div class="icone">📥</div>
-        <h2>Recebimento</h2>
-        <p>Na loja: conferir a entrega do fornecedor contra o pedido de compra e informar a nota.</p>
-      </a>
-    </div>
-    <div id="resumoCompras" class="cp-resumo-hub" style="display: none;"></div>
+
+    <section class="cp-hub-grupo" id="grupoCadastros">
+      <h2 class="cp-hub-titulo">🗂️ Cadastros</h2>
+      <div class="inicio-opcoes">
+        <a class="inicio-opcao catalogo" id="opcaoFornecedores" href="/compras-fornecedores.html" style="display: none;">
+          <div class="icone">🏭</div><h2>Fornecedores e prestadores</h2>
+          <p>Quem fornece mercadoria e quem presta serviço: um cadastro só, usado nos dois controles.</p>
+        </a>
+        <a class="inicio-opcao catalogo" id="opcaoCatalogo" href="/compras-catalogo.html">
+          <div class="icone">📦</div><h2>Produtos</h2>
+          <p class="desc-consulta">Produtos padronizados que as lojas podem pedir: código, nome, categoria e unidade.</p>
+        </a>
+        <a class="inicio-opcao catalogo" id="opcaoServicosCad" href="/servicos-catalogo.html">
+          <div class="icone">🧰</div><h2>Serviços</h2>
+          <p class="desc-consulta">Serviços padronizados que as lojas podem solicitar. Ex.: troca de lâmpada, manutenção de impressora.</p>
+        </a>
+      </div>
+    </section>
+
+    <section class="cp-hub-grupo" id="grupoCompras">
+      <h2 class="cp-hub-titulo">🛒 Controle de compras</h2>
+      <div class="inicio-opcoes">
+        <a class="inicio-opcao solicitar" id="opcaoSolicitar" href="/compras-solicitar.html" style="display: none;">
+          <div class="icone">📝</div><h2>Solicitação</h2>
+          <p>A loja pede produtos do cadastro e acompanha até o recebimento.</p>
+        </a>
+        <a class="inicio-opcao aprovacao" id="opcaoAprovacao" href="/compras-aprovacao.html" style="display: none;">
+          <div class="icone">✅</div><h2>Aprovação</h2>
+          <p>Ajustar quantidades, escolher o fornecedor de cada item e gerar os pedidos de compra.</p>
+        </a>
+        <a class="inicio-opcao aprovacao" id="opcaoPedidos" href="/compras-pedidos.html" style="display: none;">
+          <div class="icone">📄</div><h2>Pedidos de compra</h2>
+          <p>Um por fornecedor: PDF, envio, preços confirmados e valores da nota.</p>
+        </a>
+        <a class="inicio-opcao solicitar" id="opcaoRecebimento" href="/compras-recebimento.html">
+          <div class="icone">📥</div><h2>Recebimento</h2>
+          <p>Na loja: conferir a entrega do fornecedor contra o pedido de compra e informar a nota.</p>
+        </a>
+      </div>
+      <div id="resumoCompras" class="cp-resumo-hub" style="display: none;"></div>
+    </section>
+
+    <section class="cp-hub-grupo" id="grupoServicos">
+      <h2 class="cp-hub-titulo">🛠️ Controle de serviços</h2>
+      <div class="inicio-opcoes">
+        <a class="inicio-opcao solicitar" id="opcaoSolicitarServ" href="/servicos-solicitar.html" style="display: none;">
+          <div class="icone">📝</div><h2>Solicitação</h2>
+          <p>A loja pede serviços do cadastro (ex.: troca de lâmpada) e acompanha até a conclusão.</p>
+        </a>
+        <a class="inicio-opcao aprovacao" id="opcaoAprovacaoServ" href="/servicos-aprovacao.html" style="display: none;">
+          <div class="icone">✅</div><h2>Aprovação</h2>
+          <p>Escolher o prestador de cada serviço e gerar as ordens de serviço.</p>
+        </a>
+        <a class="inicio-opcao aprovacao" id="opcaoOrdensServ" href="/servicos-ordens.html" style="display: none;">
+          <div class="icone">📄</div><h2>Ordens de serviço</h2>
+          <p>Uma por prestador: PDF, envio, valores combinados e da nota.</p>
+        </a>
+        <a class="inicio-opcao solicitar" id="opcaoConclusaoServ" href="/servicos-conclusao.html">
+          <div class="icone">✔️</div><h2>Conclusão</h2>
+          <p>Na loja: confirmar que o serviço foi feito e informar a nota, se tiver.</p>
+        </a>
+      </div>
+      <div id="resumoServicos" class="cp-resumo-hub" style="display: none;"></div>
+    </section>
   </main>
 
   <script src="/js/supabase-config.js"></script>
@@ -63,23 +94,26 @@
       await exigirLogin();
       montarBarraUsuario($('barraUsuario'));
       if (!podeCompras()) { location.replace('/inicio.html?semAcesso=solicitar_compras'); return; }
-      const aprova = temPermissao('aprovar_compras');
-      $('opcaoCatalogo').style.display = '';
-      $('opcaoSolicitar').style.display = temPermissao('solicitar_compras') ? '' : 'none';
-      $('opcaoAprovacao').style.display = aprova ? '' : 'none';
-      $('opcaoFornecedores').style.display = aprova ? '' : 'none';
-      $('opcaoPedidos').style.display = aprova ? '' : 'none';
-      $('opcaoRecebimento').style.display = '';
-      if (!aprova) $('descCatalogo').textContent = 'Consultar os produtos que podem ser pedidos (só o gestor cadastra).';
+      const aprova = temPermissao('aprovar_compras'), solicita = temPermissao('solicitar_compras');
+      const mostrar = (id, v) => { $(id).style.display = v ? '' : 'none'; };
+      mostrar('opcaoFornecedores', aprova);
+      ['opcaoSolicitar', 'opcaoSolicitarServ'].forEach(id => mostrar(id, solicita));
+      ['opcaoAprovacao', 'opcaoPedidos', 'opcaoAprovacaoServ', 'opcaoOrdensServ'].forEach(id => mostrar(id, aprova));
+      if (!aprova) document.querySelectorAll('.desc-consulta').forEach(p => { p.textContent = 'Consultar o que pode ser solicitado (só o gestor cadastra).'; });
 
-      // resumo rápido das situações (o que o usuário enxerga)
-      const { data, error } = await supabaseBI.from('pedidos_compra').select('status');
+      // resumo rápido das situações, por tipo (o que o usuário enxerga)
+      const { data, error } = await supabaseBI.from('pedidos_compra').select('status, tipo');
       if (error || !data) return;
-      const conta = s => data.filter(p => p.status === s).length;
-      const caixa = $('resumoCompras');
-      caixa.innerHTML = ['aguardando', 'aprovado', 'comprado', 'parcial']
-        .map(s => `<div class="cp-num"><span>${STATUS_COMPRA[s].texto}</span><b class="${STATUS_COMPRA[s].classe}">${conta(s)}</b></div>`).join('');
-      caixa.style.display = '';
+      const rotulos = {
+        compra:  { aguardando: 'Aguardando aprovação', aprovado: 'Aprovadas · gerar pedido', comprado: 'Em compra', parcial: 'Recebidas parcial' },
+        servico: { aguardando: 'Aguardando aprovação', aprovado: 'Aprovadas · gerar OS', comprado: 'Em execução', parcial: 'Concluídas parcial' }
+      };
+      [['compra', 'resumoCompras'], ['servico', 'resumoServicos']].forEach(([tipo, caixa]) => {
+        const doTipo = data.filter(p => (p.tipo || 'compra') === tipo);
+        $(caixa).innerHTML = Object.entries(rotulos[tipo])
+          .map(([s, t]) => `<div class="cp-num"><span>${t}</span><b class="${STATUS_COMPRA[s].classe}">${doTipo.filter(p => p.status === s).length}</b></div>`).join('');
+        $(caixa).style.display = '';
+      });
     })();
   </script>
 </body>

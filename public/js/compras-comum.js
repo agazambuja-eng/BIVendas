@@ -1,6 +1,6 @@
 /**
- * Controle de Solicitações de Compras: funções usadas pelas três telas
- * (catálogo, solicitação e aprovação). Depende de supabase-config.js e auth.js.
+ * Controle de Solicitações (compras e serviços): funções usadas por todas as telas.
+ * Depende de supabase-config.js e auth.js. Banco: database/10, 17, 18 e 19.
  *
  * Solicitações e pedidos de compra só mudam pelas funções do banco
  * (database/10_controle_compras.sql e 18_compras_fornecedores_pedidos.sql):
@@ -11,24 +11,56 @@
 
 const $ = id => document.getElementById(id);
 
+/**
+ * Tipo da tela: 'compra' (padrão) ou 'servico' (páginas servicos-*.html definem window.TIPO_SOLIC).
+ * As telas de compras e de serviços usam o mesmo código; T traz os textos de cada uma.
+ */
+const TIPO = window.TIPO_SOLIC === 'servico' ? 'servico' : 'compra';
+const TIPO_ITEM = TIPO === 'servico' ? 'servico' : 'produto';   // produtos_compra.tipo
+const T = TIPO === 'servico' ? {
+  modulo: 'serviços', Modulo: 'Serviços', icone: '🛠️',
+  item: 'serviço', itens: 'serviços', Item: 'Serviço', Itens: 'Serviços', novoItem: 'Novo serviço', oItem: 'o serviço', umItem: 'um serviço',
+  catalogo: 'Cadastro de serviços', exemploItem: 'TROCA DE LÂMPADA', exemploBusca: 'lâmpada',
+  ordem: 'ordem de serviço', Ordem: 'Ordem de serviço', ordens: 'ordens de serviço', Ordens: 'Ordens de serviço', sigla: 'OS', aOrdem: 'a ordem de serviço', umaOrdem: 'uma ordem de serviço',
+  fornecedor: 'prestador', Fornecedor: 'Prestador', fornecedores: 'prestadores',
+  receber: 'Concluir', Recebimento: 'Conclusão', recebimento: 'conclusão', recebido: 'concluído', Recebido: 'Concluído', chegou: 'Feito agora', jaRecebido: 'Já feito',
+  nfObrigatoria: false, pdfTitulo: 'ORDEM DE SERVIÇO',
+  url: { solicitar: '/servicos-solicitar.html', aprovacao: '/servicos-aprovacao.html', ordens: '/servicos-ordens.html', receber: '/servicos-conclusao.html', catalogo: '/servicos-catalogo.html' }
+} : {
+  modulo: 'compras', Modulo: 'Compras', icone: '🛒',
+  item: 'produto', itens: 'produtos', Item: 'Produto', Itens: 'Produtos', novoItem: 'Novo produto', oItem: 'o produto', umItem: 'um produto',
+  catalogo: 'Cadastro de produtos', exemploItem: 'SACOLA PAPEL MÉDIA', exemploBusca: 'sacola',
+  ordem: 'pedido de compra', Ordem: 'Pedido de compra', ordens: 'pedidos de compra', Ordens: 'Pedidos de compra', sigla: 'PC', aOrdem: 'o pedido de compra', umaOrdem: 'um pedido de compra',
+  fornecedor: 'fornecedor', Fornecedor: 'Fornecedor', fornecedores: 'fornecedores',
+  receber: 'Receber', Recebimento: 'Recebimento', recebimento: 'recebimento', recebido: 'recebido', Recebido: 'Recebido', chegou: 'Chegou agora', jaRecebido: 'Já recebido',
+  nfObrigatoria: true, pdfTitulo: 'PEDIDO DE COMPRA',
+  url: { solicitar: '/compras-solicitar.html', aprovacao: '/compras-aprovacao.html', ordens: '/compras-pedidos.html', receber: '/compras-recebimento.html', catalogo: '/compras-catalogo.html' }
+};
+
 const STATUS_COMPRA = {
   aguardando: { texto: 'Aguardando aprovação', classe: 'st-aguardando' },
-  aprovado:   { texto: 'Aprovada · gerar pedido de compra', classe: 'st-aprovado' },
-  comprado:   { texto: 'Em compra', classe: 'st-comprado' },
-  parcial:    { texto: 'Recebida parcial', classe: 'st-parcial' },
-  entregue:   { texto: 'Recebida', classe: 'st-entregue' },
-  reprovado:  { texto: 'Reprovado', classe: 'st-reprovado' },
-  cancelado:  { texto: 'Cancelado', classe: 'st-cancelado' }
+  aprovado:   { texto: `Aprovada · gerar ${T.ordem}`, classe: 'st-aprovado' },
+  comprado:   { texto: TIPO === 'servico' ? 'Em execução' : 'Em compra', classe: 'st-comprado' },
+  parcial:    { texto: TIPO === 'servico' ? 'Concluída parcial' : 'Recebida parcial', classe: 'st-parcial' },
+  entregue:   { texto: TIPO === 'servico' ? 'Concluída' : 'Recebida', classe: 'st-entregue' },
+  reprovado:  { texto: 'Reprovada', classe: 'st-reprovado' },
+  cancelado:  { texto: 'Cancelada', classe: 'st-cancelado' }
 };
 const ACOES_HISTORICO = {
   enviado: 'Enviado', aprovado: 'Aprovado', reprovado: 'Reprovado',
   comprado: 'Compra solicitada', entregue: 'Entregue', cancelado: 'Cancelado',
-  ordem_gerada: 'Pedido de compra gerado',
-  // pedido de compra
-  gerado: 'Gerado', confirmado: 'Preços confirmados', recebido: 'Recebido', recebido_parcial: 'Recebido parcial',
+  ordem_gerada: `${T.Ordem} gerado(a)`,
+  gerado: 'Gerado', confirmado: 'Preços confirmados', recebido: T.Recebido, recebido_parcial: `${T.Recebido} parcial`,
   valores_nf: 'Valores da nota lançados', saldo_encerrado: 'Saldo encerrado'
 };
-const STATUS_ORDEM = {
+const STATUS_ORDEM = TIPO === 'servico' ? {
+  gerado:     { texto: 'Gerada · enviar ao prestador', classe: 'st-aguardando' },
+  enviado:    { texto: 'Enviada ao prestador', classe: 'st-aprovado' },
+  confirmado: { texto: 'Confirmada pelo prestador', classe: 'st-comprado' },
+  parcial:    { texto: 'Concluída parcial', classe: 'st-parcial' },
+  recebido:   { texto: 'Concluída', classe: 'st-entregue' },
+  cancelado:  { texto: 'Cancelada', classe: 'st-cancelado' }
+} : {
   gerado:     { texto: 'Gerado · enviar ao fornecedor', classe: 'st-aguardando' },
   enviado:    { texto: 'Enviado ao fornecedor', classe: 'st-aprovado' },
   confirmado: { texto: 'Confirmado pelo fornecedor', classe: 'st-comprado' },
@@ -37,9 +69,9 @@ const STATUS_ORDEM = {
   cancelado:  { texto: 'Cancelado', classe: 'st-cancelado' }
 };
 
-/** Pedido de compra: 518 + 3 -> "PC 518-0003" */
+/** Pedido de compra "PC 518-0003" · ordem de serviço "OS 518-0003" */
 function numeroOrdem(o) {
-  return `PC ${o.loja_codigo}-${String(o.numero).padStart(4, '0')}`;
+  return `${o.tipo === 'servico' ? 'OS' : 'PC'} ${o.loja_codigo}-${String(o.numero).padStart(4, '0')}`;
 }
 function etiquetaOrdem(status) {
   const s = STATUS_ORDEM[status] || { texto: status, classe: '' };
@@ -74,9 +106,9 @@ function mensagem(elId, texto, tipo = '') {
   el.className = 'acesso-msg ' + tipo;
 }
 
-/** 520 + 12 -> "520-0012" */
+/** Solicitação de compra "520-0012" · de serviço "S 520-0012" */
 function numeroPedido(p) {
-  return `${p.loja_codigo}-${String(p.numero).padStart(4, '0')}`;
+  return `${p.tipo === 'servico' ? 'S ' : ''}${p.loja_codigo}-${String(p.numero).padStart(4, '0')}`;
 }
 
 function etiquetaStatus(status) {
@@ -105,20 +137,43 @@ function erroBanco(error) {
   return t;
 }
 
-/** Abas do topo: Catálogo · Solicitação · Aprovação (cada uma só para quem pode). */
+/**
+ * Menu do topo em dois níveis: Cadastros · Compras · Serviços, e as telas do grupo aberto.
+ * ativo: 'fornecedores' | 'catalogo' (produtos ou serviços, pelo TIPO) | 'solicitar' | 'aprovacao' | 'pedidos' | 'recebimento'
+ */
 function montarSubmenuCompras(ativo) {
   const el = $('submenuCompras');
   if (!el) return;
-  const itens = [
-    { id: 'catalogo', href: '/compras-catalogo.html', texto: '📦 Catálogo de compras', pode: podeCompras() },
-    { id: 'fornecedores', href: '/compras-fornecedores.html', texto: '🏭 Fornecedores', pode: temPermissao('aprovar_compras') },
-    { id: 'solicitar', href: '/compras-solicitar.html', texto: '📝 Solicitação', pode: temPermissao('solicitar_compras') },
-    { id: 'aprovacao', href: '/compras-aprovacao.html', texto: '✅ Aprovação', pode: temPermissao('aprovar_compras') },
-    { id: 'pedidos', href: '/compras-pedidos.html', texto: '📄 Pedidos de compra', pode: temPermissao('aprovar_compras') },
-    { id: 'recebimento', href: '/compras-recebimento.html', texto: '📥 Recebimento', pode: podeCompras() }
-  ].filter(i => i.pode);
-  el.innerHTML = `<a href="/compras.html" class="submenu-raiz">🛒 Compras</a><span class="submenu-sep">›</span>` +
-    itens.map(i => `<a href="${i.href}" class="submenu-item ${i.id === ativo ? 'ativo' : ''}">${i.texto}</a>`).join('');
+  const aprova = temPermissao('aprovar_compras'), solicita = temPermissao('solicitar_compras'), pode = podeCompras();
+  const cadastro = ['fornecedores', 'catalogo'].includes(ativo);
+  const grupoAtivo = cadastro ? 'cadastros' : TIPO;
+  const itensServ = [
+    { id: 'solicitar', href: '/servicos-solicitar.html', texto: '📝 Solicitação', pode: solicita },
+    { id: 'aprovacao', href: '/servicos-aprovacao.html', texto: '✅ Aprovação', pode: aprova },
+    { id: 'pedidos', href: '/servicos-ordens.html', texto: '📄 Ordens de serviço', pode: aprova },
+    { id: 'recebimento', href: '/servicos-conclusao.html', texto: '✔️ Conclusão', pode: pode }
+  ];
+  const grupos = [
+    { id: 'cadastros', texto: '🗂️ Cadastros', itens: [
+      { id: 'fornecedores', href: '/compras-fornecedores.html', texto: '🏭 Fornecedores e prestadores', pode: aprova },
+      { id: 'catalogo-produto', href: '/compras-catalogo.html', texto: '📦 Produtos', pode },
+      { id: 'catalogo-servico', href: '/servicos-catalogo.html', texto: '🧰 Serviços', pode }
+    ] },
+    { id: 'compra', texto: '🛒 Compras', itens: [
+      { id: 'solicitar', href: '/compras-solicitar.html', texto: '📝 Solicitação', pode: solicita },
+      { id: 'aprovacao', href: '/compras-aprovacao.html', texto: '✅ Aprovação', pode: aprova },
+      { id: 'pedidos', href: '/compras-pedidos.html', texto: '📄 Pedidos de compra', pode: aprova },
+      { id: 'recebimento', href: '/compras-recebimento.html', texto: '📥 Recebimento', pode: pode }
+    ] },
+    { id: 'servico', texto: '🛠️ Serviços', itens: itensServ }
+  ].map(g => ({ ...g, itens: g.itens.filter(i => i.pode) })).filter(g => g.itens.length);
+  const idAtivo = ativo === 'catalogo' ? 'catalogo-' + TIPO_ITEM : ativo;
+  const g = grupos.find(x => x.id === grupoAtivo) || grupos[0];
+  el.classList.add('submenu-dois-niveis');
+  el.innerHTML = `
+    <div class="submenu-grupos"><a href="/compras.html" class="submenu-raiz">📋 Solicitações</a><span class="submenu-sep">›</span>
+      ${grupos.map(x => `<a href="${x.itens[0].href}" class="submenu-grupo ${x.id === (g && g.id) ? 'ativo' : ''}">${x.texto}</a>`).join('')}</div>
+    ${g ? `<div class="submenu-itens">${g.itens.map(i => `<a href="${i.href}" class="submenu-item ${i.id === idAtivo ? 'ativo' : ''}">${i.texto}</a>`).join('')}</div>` : ''}`;
 }
 
 /** Garante login e permissão; monta topo e abas. */
@@ -159,9 +214,9 @@ async function detalhePedido(id) {
 /** Pedidos de compra gerados a partir de uma solicitação (links para a tela de pedidos). */
 function htmlOrdensDaSolicitacao(ordens) {
   if (!ordens || !ordens.length) return '';
-  return `<div class="cp-rotulo" style="margin-top:12px">Pedidos de compra</div>
+  return `<div class="cp-rotulo" style="margin-top:12px">${T.Ordens}</div>
     <div class="cp-ordens-lista">${ordens.map(o => `
-      <a class="cp-ordem-link" href="/compras-pedidos.html?id=${o.id}">
+      <a class="cp-ordem-link" href="${o.tipo === 'servico' ? '/servicos-ordens.html' : '/compras-pedidos.html'}?id=${o.id}">
         <b>${numeroOrdem(o)}</b> <span>${escHTML(o.fornecedor_nome)}</span> ${etiquetaOrdem(o.status)}
       </a>`).join('')}</div>`;
 }
@@ -173,7 +228,7 @@ function htmlDetalhe(p, { itens, historico, ordens }) {
       <div class="cp-detalhe-col">
         <div class="cp-rotulo">Itens</div>
         <table class="cp-tabela">
-          <thead><tr><th>Produto</th><th class="num">Pedido</th>${decidido && p.status !== 'reprovado' ? '<th class="num">Aprovado</th>' : ''}<th>Unidade</th></tr></thead>
+          <thead><tr><th>${T.Item}</th><th class="num">Pedido</th>${decidido && p.status !== 'reprovado' ? '<th class="num">Aprovado</th>' : ''}<th>Unidade</th></tr></thead>
           <tbody>${itens.map(i => {
             const ajustado = i.qtd_aprovada !== null && Number(i.qtd_aprovada) !== Number(i.qtd_solicitada);
             return `<tr>

@@ -13,7 +13,7 @@ const ehGestor = () => temPermissao('aprovar_compras');
 const ordemCodigo = c => /^\d+$/.test(String(c)) ? Number(c) : Number.MAX_SAFE_INTEGER;
 
 async function carregarCatalogo() {
-  const { data, error } = await supabaseBI.from('produtos_compra').select('*').order('id');
+  const { data, error } = await supabaseBI.from('produtos_compra').select('*').eq('tipo', TIPO_ITEM).order('id');
   if (error) {
     $('corpoCatalogo').innerHTML = '';
     return mensagem('msgCatalogo', 'Erro ao carregar o catálogo: ' + erroBanco(error), 'erro');
@@ -37,7 +37,7 @@ function renderizarCatalogo() {
     (!busca || p.codigo.toUpperCase().includes(busca) || p.nome.toUpperCase().includes(busca)));
   const gestor = ehGestor();
   if (!lista.length) {
-    $('corpoCatalogo').innerHTML = `<tr><td colspan="6" style="color:#6b7280">${catalogo.length ? 'Nenhum produto com esse filtro.' : 'Catálogo vazio.' + (gestor ? ' Use "+ Novo produto" ou "Importar CSV".' : ' O gestor ainda não cadastrou produtos.')}</td></tr>`;
+    $('corpoCatalogo').innerHTML = `<tr><td colspan="6" style="color:#6b7280">${catalogo.length ? `Nenhum ${T.item} com esse filtro.` : 'Cadastro vazio.' + (gestor ? ` Use "+ ${T.novoItem}" ou "Importar planilha".` : ` O gestor ainda não cadastrou ${T.itens}.`)}</td></tr>`;
     return;
   }
   $('corpoCatalogo').innerHTML = lista.map(p => `
@@ -50,14 +50,14 @@ function renderizarCatalogo() {
       ${gestor ? `<td class="acoes"><button type="button" onclick="abrirFormProduto(${p.id})">Editar</button>
         <button type="button" onclick="alternarAtivoProduto(${p.id})">${p.ativo ? 'Inativar' : 'Ativar'}</button></td>` : ''}
     </tr>`).join('') +
-    `<tr><td colspan="6" style="color:#6b7280; font-size:12px;">${lista.length} produto(s)</td></tr>`;
+    `<tr><td colspan="6" style="color:#6b7280; font-size:12px;">${lista.length} ${T.item}(s)</td></tr>`;
 }
 
 // ---------------------------------------------------------- incluir / alterar
 function abrirFormProduto(id = null) {
   produtoEmEdicao = id;
   const p = id ? catalogo.find(x => x.id === id) : null;
-  $('tituloFormProduto').textContent = p ? `Alterar ${p.codigo}` : 'Novo produto';
+  $('tituloFormProduto').textContent = p ? `Alterar ${p.codigo}` : T.novoItem;
   $('prodCodigo').value = p ? p.codigo : '';
   $('prodCodigo').placeholder = p ? '' : 'automático';
   $('prodNome').value = p ? p.nome : '';
@@ -77,6 +77,7 @@ async function salvarProduto(e) {
     unidade: $('prodUnidade').value.trim() || 'unidade',
     ativo: $('prodAtivo').checked
   };
+  if (!produtoEmEdicao) registro.tipo = TIPO_ITEM;
   if (!registro.nome) return mensagem('msgFormProduto', 'Informe o nome.', 'erro');
   $('btnSalvarProduto').disabled = true;
   const { data, error } = produtoEmEdicao
@@ -85,7 +86,7 @@ async function salvarProduto(e) {
   $('btnSalvarProduto').disabled = false;
   if (error) return mensagem('msgFormProduto', 'Erro ao salvar: ' + erroBanco(error) + (/null value.*codigo/i.test(error.message || '') ? ' (rode o script database/17_codigo_sequencial_compras.sql)' : ''), 'erro');
   $('modalProduto').style.display = 'none';
-  mensagem('msgCatalogo', produtoEmEdicao ? 'Produto alterado.' : `Produto incluído com o código ${escHTML((data && data[0] && data[0].codigo) || '')}.`, 'ok');
+  mensagem('msgCatalogo', produtoEmEdicao ? `${T.Item} alterado.` : `${T.Item} incluído com o código ${escHTML((data && data[0] && data[0].codigo) || '')}.`, 'ok');
   await carregarCatalogo();
 }
 
@@ -120,19 +121,19 @@ async function exportarCatalogo() {
   const ajuda = XLSX.utils.aoa_to_sheet([
     ['Como preencher a aba Catalogo'],
     [''],
-    ['codigo', 'Gerado pelo sistema em sequência. Produto NOVO: deixe vazio. Para ALTERAR um produto, mantenha o código.'],
+    ['codigo', `Gerado pelo sistema em sequência. ${T.Item.toUpperCase()} NOVO: deixe vazio. Para ALTERAR, mantenha o código.`],
     ['nome', 'Obrigatório. Nome padronizado (vai em maiúsculas).'],
     ['categoria', 'Opcional. Ex.: Embalagens, Estojos, Limpeza.'],
     ['unidade', 'Opcional. Ex.: unidade, pacote c/ 50, caixa. Vazio = unidade.'],
     ['ativo', 'S = aparece na busca do pedido; N = inativo. Vazio = S para novos e sem mudança para os já cadastrados.'],
     [''],
-    ['Importe em Compras › Catálogo de compras › Importar planilha. Nada é apagado; sem código e com nome igual a um já cadastrado, atualiza esse produto.']
+    [`Importe em Solicitações › Cadastros › ${T.Itens} › Importar planilha. Nada é apagado; sem código e com nome igual a um já cadastrado, atualiza esse.`]
   ]);
   ajuda['!cols'] = [{ wch: 12 }, { wch: 110 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Catalogo');
   XLSX.utils.book_append_sheet(wb, ajuda, 'Como preencher');
-  XLSX.writeFile(wb, `catalogo_compras_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(wb, `${TIPO === 'servico' ? 'cadastro_servicos' : 'cadastro_produtos'}_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 /** Separa uma linha de CSV respeitando aspas. */
@@ -206,7 +207,7 @@ function processarLinhasCatalogo(linhas) {
     let aviso = '';
     if (!atual && codigo) { aviso = `código ${codigo} não existe: será gerado um novo`; }
     if (!atual) atual = porNome.get(nome) || null;
-    if (atual && !codigo) aviso = 'mesmo nome de um produto já cadastrado';
+    if (atual && !codigo) aviso = `mesmo nome de ${T.umItem} já cadastrado`;
     const registro = {
       id: atual ? atual.id : null,
       codigo: atual ? atual.codigo : '',
@@ -236,7 +237,7 @@ async function confirmarImportacaoCatalogo() {
   mensagem('msgImportarCat', 'Importando...');
   // novos: insert sem código (o banco gera a sequência); existentes: update só do que mudou
   const atuais = new Map(catalogo.map(p => [p.id, p]));
-  const novos = linhasImportacao.filter(l => l.novo).map(l => ({ nome: l.nome, categoria: l.categoria, unidade: l.unidade, ativo: l.ativo === null ? true : l.ativo }));
+  const novos = linhasImportacao.filter(l => l.novo).map(l => ({ nome: l.nome, categoria: l.categoria, unidade: l.unidade, ativo: l.ativo === null ? true : l.ativo, tipo: TIPO_ITEM }));
   let alterados = 0;
   try {
     for (let i = 0; i < novos.length; i += 500) {

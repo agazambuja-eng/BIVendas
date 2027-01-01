@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fornecedores · Controle de Solicitações de Compras</title>
+  <title>Fornecedores e prestadores · Controle de Solicitações</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
   <link rel="stylesheet" href="/css/acesso.css">
@@ -11,23 +11,23 @@
 </head>
 <body class="acesso-pagina compras-escuro">
   <header class="acesso-topo so-logado">
-    <h1>Controle de Solicitações de Compras<span>fornecedores</span></h1>
+    <h1>Controle de Solicitações<span>fornecedores e prestadores</span></h1>
     <nav class="barra-usuario" id="barraUsuario"></nav>
   </header>
   <nav class="submenu-config cp-largo so-logado" id="submenuCompras"></nav>
 
   <main class="acesso-conteudo cp-largo so-logado">
     <div class="usuarios-cabecalho">
-      <h2>Fornecedores</h2>
+      <h2>🏭 Fornecedores e prestadores</h2>
       <div class="usuarios-filtros">
         <input type="search" id="buscaForn" placeholder="Buscar nome, CNPJ, e-mail..." oninput="renderizarFornecedores()">
         <label><input type="checkbox" id="mostrarInativosForn" onchange="renderizarFornecedores()"> Mostrar inativos</label>
         <button type="button" class="acesso-btn-sec" onclick="exportarFornecedores()">⬇ Exportar planilha</button>
         <button type="button" class="acesso-btn-sec" onclick="abrirImportarFornecedores()">⬆ Importar planilha</button>
-        <button type="button" class="acesso-btn" id="btnNovoForn" onclick="abrirFormFornecedor()">+ Novo fornecedor</button>
+        <button type="button" class="acesso-btn" id="btnNovoForn" onclick="abrirFormFornecedor()">+ Novo cadastro</button>
       </div>
     </div>
-    <p class="acesso-ajuda" style="margin: 0 0 12px;">Na aprovação, cada item da solicitação recebe um fornecedor; o BI gera um pedido de compra por fornecedor. Só o nome é obrigatório. Inativo some da escolha na aprovação, mas continua nos pedidos antigos.</p>
+    <p class="acesso-ajuda" style="margin: 0 0 12px;">Serve para os dois controles: fornecedor de mercadoria (pedidos de compra) e prestador de serviço (ordens de serviço). Na aprovação, cada item recebe um fornecedor/prestador e o BI gera um pedido por fornecedor. Só o nome é obrigatório. Inativo some da escolha na aprovação, mas continua nos pedidos antigos.</p>
     <div id="msgForn" class="acesso-msg"></div>
     <div class="tabela-card">
       <table class="tabela-usuarios">
@@ -39,7 +39,7 @@
 
   <div id="modalForn" class="acesso-modal-fundo">
     <form class="acesso-modal" id="formForn" autocomplete="off">
-      <h3 id="tituloForn">Novo fornecedor</h3>
+      <h3 id="tituloForn">Novo fornecedor / prestador</h3>
       <div class="acesso-grade">
         <label class="inteiro">Nome * <input type="text" id="fNome" maxlength="120" required placeholder="ex.: DISTRIBUIDORA ÓTICA NORDESTE"></label>
         <label>CNPJ <input type="text" id="fCnpj" maxlength="18" inputmode="numeric" placeholder="00.000.000/0000-00"></label>

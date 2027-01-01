@@ -1,7 +1,7 @@
 /**
- * Pedidos de compra (um por loja + fornecedor) — quem aprova compras.
- * PDF para o fornecedor, enviado, preços confirmados, encerrar saldo, cancelar e lançar os
- * valores da nota (histórico de preços). O recebimento é na tela Recebimento (compras-recebimento).
+ * Pedidos de compra / ordens de serviço (um por loja + fornecedor/prestador) — quem aprova.
+ * PDF, enviado, preços confirmados, encerrar saldo, cancelar e lançar os valores da nota
+ * (histórico de preços). Recebimento/conclusão na tela própria (compras-recebimento.js).
  */
 
 let ordens = [];
@@ -16,10 +16,10 @@ const gestorOC = () => temPermissao('aprovar_compras');
 
 async function carregarOrdens() {
   const [o, r] = await Promise.all([
-    supabaseBI.from('ordens_compra').select('*').order('criado_em', { ascending: false }).limit(1000),
+    supabaseBI.from('ordens_compra').select('*').eq('tipo', TIPO).order('criado_em', { ascending: false }).limit(1000),
     supabaseBI.from('recebimentos_compra').select('id, ordem_id, nf_numero').order('id').limit(5000)
   ]);
-  if (o.error) return mensagem('msgOC', 'Erro ao carregar pedidos de compra: ' + erroBanco(o.error) + (/ordens_compra/.test(o.error.message || '') ? ' (rode database/18_compras_fornecedores_pedidos.sql)' : ''), 'erro');
+  if (o.error) return mensagem('msgOC', `Erro ao carregar ${T.ordens}: ` + erroBanco(o.error) + (/ordens_compra/.test(o.error.message || '') ? ' (rode database/18_compras_fornecedores_pedidos.sql)' : ''), 'erro');
   ordens = o.data || [];
   recebPorOrdem = {};
   (r.data || []).forEach(x => (recebPorOrdem[x.ordem_id] = recebPorOrdem[x.ordem_id] || []).push(x));
@@ -47,9 +47,9 @@ const filtroStatus = {
 function renderizarContadoresOC() {
   const conta = f => ordens.filter(f).length;
   const cards = gestorOC()
-    ? [['gerado', 'A enviar ao fornecedor', conta(o => o.status === 'gerado'), 'st-aguardando'],
+    ? [['gerado', `A enviar ao ${T.fornecedor}`, conta(o => o.status === 'gerado'), 'st-aguardando'],
        ['aguardando', 'Aguardando entrega', conta(filtroStatus.aguardando), 'st-aprovado'],
-       ['parcial', 'Recebidos parcial', conta(o => o.status === 'parcial'), 'st-parcial'],
+       ['parcial', `${T.Recebido}s parcial`, conta(o => o.status === 'parcial'), 'st-parcial'],
        ['semvalores', 'Notas sem valores', conta(semValores), 'st-reprovado']]
     : [['abertos', 'A receber', conta(o => ['gerado', 'enviado', 'confirmado'].includes(o.status)), 'st-aprovado'],
        ['parcial', 'Recebidos parcial', conta(o => o.status === 'parcial'), 'st-parcial'],
@@ -71,7 +71,7 @@ function renderizarOrdens() {
       <span class="cp-item-txt"><b class="cp-num-pedido">${numeroOrdem(o)}</b> · ${escHTML(o.fornecedor_nome)}
         <small>${escHTML(nomeLojaCompras(lojasOC, o.loja_codigo))} · ${dataHora(o.criado_em, false)}${semValores(o) ? ' · <span class="st-reprovado">nota sem valores</span>' : ''}</small></span>
       ${etiquetaOrdem(o.status)}
-    </button>`).join('') : '<p class="acesso-ajuda">Nenhum pedido de compra nesta situação.</p>';
+    </button>`).join('') : `<p class="acesso-ajuda">Nenhum(a) ${T.ordem} nesta situação.</p>`;
 }
 
 async function detalheOrdem(o) {
@@ -79,7 +79,7 @@ async function detalheOrdem(o) {
     supabaseBI.from('ordens_compra_itens').select('*').eq('ordem_id', o.id).order('id'),
     supabaseBI.from('ordens_compra_historico').select('*').eq('ordem_id', o.id).order('id'),
     supabaseBI.from('recebimentos_compra').select('*').eq('ordem_id', o.id).order('id'),
-    supabaseBI.from('pedidos_compra').select('id, loja_codigo, numero, solicitante_nome').eq('id', o.pedido_id).maybeSingle(),
+    supabaseBI.from('pedidos_compra').select('id, tipo, loja_codigo, numero, solicitante_nome').eq('id', o.pedido_id).maybeSingle(),
     o.fornecedor_id ? supabaseBI.from('fornecedores').select('*').eq('id', o.fornecedor_id).maybeSingle() : Promise.resolve({ data: null })
   ]);
   if (itens.error) throw new Error(erroBanco(itens.error));
@@ -135,7 +135,7 @@ function desenharOrdem() {
   const cab = `<div class="cp-linha-titulo">
       <div><h2 class="cp-h2">${numeroOrdem(o)}</h2>
         <p class="acesso-ajuda" style="margin:2px 0 0"><b>${escHTML(o.fornecedor_nome)}</b> · ${escHTML(nomeLojaCompras(lojasOC, o.loja_codigo))}
-          ${sol ? ` · solicitação <a href="${g ? '/compras-aprovacao.html' : '/compras-solicitar.html?aba=meus'}">${numeroPedido(sol)}</a> (${escHTML(sol.solicitante_nome)})` : ''} · ${dataHora(o.criado_em)}</p></div>
+          ${sol ? ` · solicitação <a href="${g ? T.url.aprovacao : T.url.solicitar + '?aba=meus'}">${numeroPedido(sol)}</a> (${escHTML(sol.solicitante_nome)})` : ''} · ${dataHora(o.criado_em)}</p></div>
       ${etiquetaOrdem(o.status)}
     </div>`;
 
@@ -159,7 +159,7 @@ function desenharOrdem() {
   }).join('');
   const totalConf = mostraPreco && !precoCol ? d.itens.reduce((s, i) => s + (d.precoOrdem[i.id] || 0) * Number(i.qtd), 0) : 0;
   const tabela = `<table class="cp-tabela">
-      <thead><tr><th>Produto</th><th class="num">Pedido</th><th class="num">Recebido</th><th>Unidade</th>${receber ? '<th class="num">Recebido agora</th>' : ''}${mostraPreco ? '<th class="num">Preço confirmado</th>' : ''}</tr></thead>
+      <thead><tr><th>${T.Item}</th><th class="num">Pedido</th><th class="num">${T.Recebido}</th><th>Unidade</th>${receber ? '<th class="num">Recebido agora</th>' : ''}${mostraPreco ? '<th class="num">Preço confirmado</th>' : ''}</tr></thead>
       <tbody>${linhas}</tbody>
       ${totalConf ? `<tfoot><tr><td colspan="${4 + (receber ? 1 : 0)}" class="num"><b>Total confirmado</b></td><td class="num"><b>${moeda(totalConf)}</b></td></tr></tfoot>` : ''}
     </table>`;
@@ -177,12 +177,12 @@ function desenharOrdem() {
   const b = (txt, fn, cls = 'acesso-btn-sec') => `<button type="button" class="${cls}" onclick="${fn}">${txt}</button>`;
   const acoes = [];
   if (!modoOC) {
-    if (g) acoes.push(b('📄 PDF para o fornecedor', 'gerarPDF()'));
+    if (g) acoes.push(b(`📄 PDF para o ${T.fornecedor}`, 'gerarPDF()'));
     if (g && o.status === 'gerado') acoes.push(b('📤 Marcar enviado', "marcarOrdem('enviado')", 'acesso-btn'));
     if (g && ['gerado', 'enviado', 'confirmado'].includes(o.status)) acoes.push(b(o.status === 'confirmado' ? '💲 Alterar preços confirmados' : '💲 Registrar preços confirmados', "modoOC='precos'; desenharOrdem()"));
-    if (aberto) acoes.push(`<a class="acesso-btn-sec" href="/compras-recebimento.html?id=${o.id}">📥 ${o.status === 'parcial' ? 'Receber o restante' : 'Receber'} (tela Recebimento)</a>`);
+    if (aberto) acoes.push(`<a class="acesso-btn-sec" href="${T.url.receber}?id=${o.id}">${TIPO === 'servico' ? '✔️' : '📥'} ${o.status === 'parcial' ? T.receber + ' o restante' : T.receber} (tela ${T.Recebimento})</a>`);
     if (g && o.status === 'parcial') acoes.push(b('Encerrar saldo', 'encerrarSaldo()'));
-    if (g && ['gerado', 'enviado', 'confirmado'].includes(o.status)) acoes.push(b('Cancelar pedido de compra', 'cancelarOrdem()', 'acesso-btn-sec cp-btn-reprovar'));
+    if (g && ['gerado', 'enviado', 'confirmado'].includes(o.status)) acoes.push(b(`Cancelar ${T.ordem}`, 'cancelarOrdem()', 'acesso-btn-sec cp-btn-reprovar'));
   }
 
   painel().innerHTML = cab + `
@@ -219,7 +219,7 @@ function htmlRecebimentos(o) {
         <span class="cp-suave">recebido por ${escHTML(r.recebido_por || '')} em ${dataHora(r.recebido_em)}</span>
         ${g ? (val ? `<span class="st st-entregue">valores lançados</span>` : `<span class="st st-reprovado">sem valores</span>`) : ''}</div>
       ${r.observacao ? `<p class="cp-obs" style="margin:6px 0">${escHTML(r.observacao)}</p>` : ''}
-      <table class="cp-tabela"><thead><tr><th>Produto</th><th class="num">Qtd</th>${g ? '<th class="num">Preço unit.</th><th class="num">Subtotal</th>' : ''}</tr></thead>
+      <table class="cp-tabela"><thead><tr><th>${T.Item}</th><th class="num">Qtd</th>${g ? '<th class="num">Preço unit.</th><th class="num">Subtotal</th>' : ''}</tr></thead>
         <tbody>${linhas}</tbody>${rodapeG}</table>
       ${g ? (editando
         ? `<div id="msgNF" class="acesso-msg"></div><div class="acesso-botoes"><button type="button" class="acesso-btn-sec" onclick="modoOC=''; desenharOrdem()">Cancelar</button><button type="button" class="acesso-btn" onclick="lancarNF(${r.id})">Salvar valores da nota</button></div>`
@@ -252,19 +252,19 @@ async function chamar(fn, params, ok) {
 
 function marcarOrdem(status) {
   const o = ordens.find(x => x.id === ordemAberta);
-  return chamar('compras_ordem_marcar', { p_ordem: o.id, p_status: status, p_detalhe: '' }, `${numeroOrdem(o)} marcado como enviado ao fornecedor.`);
+  return chamar('compras_ordem_marcar', { p_ordem: o.id, p_status: status, p_detalhe: '' }, `${numeroOrdem(o)} marcado(a) como enviado(a) ao ${T.fornecedor}.`);
 }
 
 function cancelarOrdem() {
   const o = ordens.find(x => x.id === ordemAberta);
-  const motivo = prompt(`Cancelar o ${numeroOrdem(o)}? Os itens voltam para a aprovação escolher outro fornecedor.\n\nMotivo:`);
+  const motivo = prompt(`Cancelar o ${numeroOrdem(o)}? Os itens voltam para a aprovação escolher outro ${T.fornecedor}.\n\nMotivo:`);
   if (motivo === null) return;
   return chamar('compras_ordem_marcar', { p_ordem: o.id, p_status: 'cancelado', p_detalhe: motivo }, `${numeroOrdem(o)} cancelado. Os itens voltaram para a solicitação.`);
 }
 
 function encerrarSaldo() {
   const o = ordens.find(x => x.id === ordemAberta);
-  const motivo = prompt(`Encerrar o saldo do ${numeroOrdem(o)}? O que falta não será mais entregue e o pedido fica recebido.\n\nMotivo (obrigatório):`);
+  const motivo = prompt(`Encerrar o saldo do ${numeroOrdem(o)}? O que falta não será mais ${TIPO === 'servico' ? 'feito' : 'entregue'} e fica ${T.recebido}.\n\nMotivo (obrigatório):`);
   if (!motivo || !motivo.trim()) return;
   return chamar('compras_ordem_encerrar', { p_ordem: o.id, p_motivo: motivo }, `Saldo do ${numeroOrdem(o)} encerrado.`);
 }
@@ -314,7 +314,7 @@ async function gerarPDF() {
   const contatoEmp = [e.cnpj ? 'CNPJ ' + cnpjFormatado(e.cnpj) : '', e.telefone, e.email].filter(Boolean).join(' · ');
   if (contatoEmp) { y += 5; doc.text(contatoEmp, M, y); }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
-  doc.text('PEDIDO DE COMPRA', W - M, 16, { align: 'right' });
+  doc.text(T.pdfTitulo, W - M, 16, { align: 'right' });
   doc.setFontSize(11); doc.text(numeroOrdem(o), W - M, 22, { align: 'right' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
   doc.text('Emissão: ' + new Date().toLocaleDateString('pt-BR'), W - M, 27, { align: 'right' });
@@ -329,9 +329,9 @@ async function gerarPDF() {
     return yy;
   };
   const meio = W / 2;
-  const y1 = bloco('FORNECEDOR', [f.nome, f.cnpj ? 'CNPJ ' + cnpjFormatado(f.cnpj) : '', [f.telefone, f.email].filter(Boolean).join(' · '), f.contato ? 'Contato: ' + f.contato : ''], M, meio - M - 4);
+  const y1 = bloco(T.Fornecedor.toUpperCase(), [f.nome, f.cnpj ? 'CNPJ ' + cnpjFormatado(f.cnpj) : '', [f.telefone, f.email].filter(Boolean).join(' · '), f.contato ? 'Contato: ' + f.contato : ''], M, meio - M - 4);
   const endereco = (e.enderecos || {})[String(o.loja_codigo)];
-  const y2 = bloco('ENTREGAR EM', [nomeLojaCompras(lojasOC, o.loja_codigo), endereco || '', d.solicitacao ? 'Solicitação ' + numeroPedido(d.solicitacao) : ''], meio + 2, W - M - meio - 2);
+  const y2 = bloco(TIPO === 'servico' ? 'LOCAL DO SERVIÇO' : 'ENTREGAR EM', [nomeLojaCompras(lojasOC, o.loja_codigo), endereco || '', d.solicitacao ? 'Solicitação ' + numeroPedido(d.solicitacao) : ''], meio + 2, W - M - meio - 2);
   y = Math.max(y1, y2) + 6;
   const temPreco = gestorOC() && Object.keys(d.precoOrdem).length;
   const corpo = d.itens.map((i, n) => {
@@ -341,7 +341,7 @@ async function gerarPDF() {
   });
   doc.autoTable({
     startY: y, margin: { left: M, right: M },
-    head: [['#', 'Código', 'Produto', 'Unidade', 'Qtd', 'Preço unit.', 'Total']],
+    head: [['#', 'Código', T.Item, 'Unidade', 'Qtd', 'Preço unit.', 'Total']],
     body: corpo,
     styles: { font: 'helvetica', fontSize: 9, cellPadding: 2, valign: 'middle' },
     headStyles: { fillColor: [31, 78, 121], textColor: 255 },
@@ -353,14 +353,16 @@ async function gerarPDF() {
   doc.setFontSize(9);
   const obs = e.observacao_pdf || 'Favor informar preço unitário, prazo de entrega e condição de pagamento.';
   doc.splitTextToSize(obs, W - 2 * M).forEach(t => { doc.text(t, M, y); y += 4.5; });
-  if (!temPreco) { y += 2; doc.setTextColor(110); doc.text('Preencha os preços e devolva este pedido, ou responda com a cotação.', M, y); doc.setTextColor(0); }
+  if (!temPreco) { y += 2; doc.setTextColor(110); doc.text(`Preencha os preços e devolva ${T.aOrdem}, ou responda com o orçamento.`, M, y); doc.setTextColor(0); }
   const nomeArq = `${numeroOrdem(o).replace(/\s/g, '-')}-${o.fornecedor_nome.replace(/[^\w]+/g, '_').slice(0, 30)}.pdf`;
   doc.save(nomeArq);
-  if (gestorOC() && o.status === 'gerado') mensagem('msgOrdem', 'PDF gerado. Depois de enviar ao fornecedor, clique em "📤 Marcar enviado".', 'ok');
+  if (gestorOC() && o.status === 'gerado') mensagem('msgOrdem', `PDF gerado. Depois de enviar ao ${T.fornecedor}, clique em "📤 Marcar enviado".`, 'ok');
 }
 
 (async () => {
   await iniciarPaginaCompras('pedidos', () => temPermissao('aprovar_compras'));
+  document.title = `${T.Ordens} · Controle de Solicitações`;
+  $('subtituloPedidos').textContent = T.ordens;
   try { lojasOC = await lojasCompras(); } catch (err) { mensagem('msgOC', err.message, 'erro'); }
   $('ocLoja').innerHTML = '<option value="">Todas as lojas</option>' + lojasOC.map(l => `<option value="${l.codigo}">${escHTML(nomeLojaCompras(lojasOC, l.codigo))}</option>`).join('');
   if (lojasOC.length === 1) $('ocLoja').value = String(lojasOC[0].codigo);
