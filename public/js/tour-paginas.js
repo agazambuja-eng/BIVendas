@@ -78,7 +78,7 @@
     compras: () => [
       { titulo: '🛒 Controle de Solicitações de Compras', texto: `A loja solicita produtos do catálogo, o gestor aprova escolhendo o fornecedor de cada item, o BI gera um pedido de compra por fornecedor e a loja recebe contra esse pedido. ${dica()}` },
       { alvo: '#opcaoCatalogo', titulo: '📦 Catálogo', texto: 'Produtos padronizados, com código gerado em sequência.' },
-      { alvo: '#opcaoFornecedores', titulo: '🏭 Fornecedores', texto: 'Cadastro de fornecedores (só o nome é obrigatório) e os dados da empresa que saem no PDF.' },
+      { alvo: '#opcaoFornecedores', titulo: '🏭 Fornecedores', texto: 'Cadastro de fornecedores: só o nome é obrigatório.' },
       { alvo: '#opcaoSolicitar', titulo: '📝 Solicitação', texto: 'A loja monta a solicitação sem precisar saber de quem vai comprar.' },
       { alvo: '#opcaoAprovacao', titulo: '✅ Aprovação', texto: 'Ajustar quantidades, escolher o fornecedor de cada item e gerar os pedidos de compra.' },
       { alvo: '#opcaoPedidos', titulo: '📄 Pedidos de compra', texto: 'PDF para o fornecedor, preços confirmados, recebimento na loja (nº da nota) e valores da nota para o histórico de preços.' },
@@ -121,7 +121,6 @@
       { alvo: '#buscaForn', titulo: '🔎 Buscar', texto: 'Por nome, CNPJ, e-mail ou contato. Marque <b>Mostrar inativos</b> para ver os desativados.' },
       { alvo: '#btnNovoForn', titulo: '➕ Novo fornecedor', texto: 'Nome, CNPJ (o dígito é conferido), telefone, e-mail, contato e observação.' },
       { alvo: sel('[onclick="exportarFornecedores()"]'), titulo: '⬇⬆ Planilha', texto: 'Exporte, preencha e importe de volta. id vazio = novo; com id = altera. Nada é apagado.' },
-      { alvo: '#cardEmpresa', titulo: '🏢 Dados da empresa', texto: 'Razão social, CNPJ, contato e o endereço de entrega de cada loja: saem no PDF do pedido de compra.' },
       comoUsar
     ],
     'compras-pedidos': () => {
