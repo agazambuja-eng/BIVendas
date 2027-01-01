@@ -721,3 +721,25 @@ span.tc-v { display: contents; }
 @media (max-width: 640px) { .cp-rc-topo { flex-wrap: wrap; } .cp-rc-titulo { flex: 1 1 calc(100% - 30px); } .cp-rc-topo > .st { margin-left: 22px; } .cp-rc-corpo .acesso-botoes button { flex: 1 1 100%; } }
 .cp-rc-nota { margin-top: 10px; padding: 12px; }
 .cp-rc-nota label > input { width: 100%; min-width: 0; }
+
+/* Solicitação: lupa do catálogo */
+.cp-busca-linha { display: flex; gap: 6px; }
+.cp-busca-linha input { flex: 1; min-width: 0; }
+.cp-btn-lupa { flex: 0 0 auto; width: 44px; border-radius: 8px; border: 1px solid var(--borda); background: transparent; font-size: 18px; cursor: pointer; }
+.cp-btn-lupa:hover { border-color: var(--azul); }
+.compras-escuro .cp-btn-lupa { border-color: var(--borda-campo); background: var(--campo); }
+.cp-modal-catalogo { display: flex; flex-direction: column; max-height: 86vh; }
+.cp-lupa-filtros { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.cp-lupa-filtros input { flex: 1 1 240px; min-width: 0; }
+.cp-lupa-filtros select { flex: 0 1 220px; }
+.cp-lupa-lista { overflow-y: auto; flex: 1; min-height: 160px; border: 1px solid var(--borda); border-radius: 8px; padding: 4px; }
+.cp-lupa-grupo { position: sticky; top: -4px; padding: 8px 10px 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; opacity: .85; background: inherit; }
+.cp-lupa-grupo small { font-weight: 400; opacity: .7; }
+.cp-lupa-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cp-lupa-item:hover, .cp-lupa-item:focus { background: rgba(94,231,255,.10); outline: none; }
+.cp-lupa-item small { display: block; opacity: .7; font-size: 12px; margin-top: 2px; }
+.cp-lupa-escolher { font-size: 12px; color: var(--azul); white-space: nowrap; }
+.compras-escuro .cp-lupa-lista { border-color: var(--borda-campo); background: var(--painel2); }
+.compras-escuro .cp-lupa-grupo { background: var(--painel2); color: #c9cff5; }
+@media (max-width: 640px) { .cp-modal-catalogo { max-height: 92vh; } .cp-lupa-filtros select { flex: 1 1 100%; } }
+.cp-lupa-filtros input, .cp-lupa-filtros select { padding: 10px 12px; border-radius: 8px; font: inherit; font-size: 14px; border: 1px solid var(--borda-campo, #c9d1da); }

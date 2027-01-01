@@ -76,9 +76,46 @@ function escolherProduto(id) {
   $('pedQtd').focus();
 }
 
+// ---------------------------------------------------------- lupa: catálogo inteiro
+function abrirCatalogoLupa() {
+  const cats = [...new Set(catalogoAtivo.map(p => p.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  $('lupaCategoria').innerHTML = '<option value="">Todas as categorias</option>' + cats.map(c => `<option>${escHTML(c)}</option>`).join('') + (catalogoAtivo.some(p => !p.categoria) ? '<option value="__sem">Sem categoria</option>' : '');
+  $('lupaCategoria').style.display = cats.length ? '' : 'none';
+  $('lupaBusca').value = $('pedBusca').value && !produtoEscolhido ? $('pedBusca').value : '';
+  $('pedSugestoes').style.display = 'none';
+  $('modalCatalogo').style.display = 'flex';
+  renderizarLupa();
+  if (!window.matchMedia('(max-width: 640px)').matches) $('lupaBusca').focus();
+}
+
+function fecharCatalogoLupa() { $('modalCatalogo').style.display = 'none'; }
+
+function renderizarLupa() {
+  const termos = semAcento($('lupaBusca').value).split(/\s+/).filter(Boolean);
+  const cat = $('lupaCategoria').value;
+  const lista = catalogoAtivo.filter(p =>
+    (!cat || (cat === '__sem' ? !p.categoria : p.categoria === cat)) &&
+    termos.every(t => semAcento(`${p.codigo} ${p.nome} ${p.categoria || ''}`).includes(t)));
+  const noPedido = {};
+  itensPedido.forEach(i => { noPedido[i.produto_id] = (noPedido[i.produto_id] || 0) + Number(i.qtd); });
+  // agrupado por categoria, em ordem alfabética
+  const grupos = new Map();
+  lista.slice().sort((a, b) => (a.categoria || '~').localeCompare(b.categoria || '~', 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'))
+    .forEach(p => { const g = p.categoria || 'Sem categoria'; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(p); });
+  $('lupaLista').innerHTML = lista.length ? [...grupos.entries()].map(([g, ps]) => `
+    <div class="cp-lupa-grupo">${escHTML(g)} <small>${ps.length}</small></div>
+    ${ps.map(p => `<button type="button" class="cp-lupa-item" data-id="${p.id}">
+      <span><b>${escHTML(p.nome)}</b><small>${escHTML(p.codigo)} · ${escHTML(p.unidade)}</small></span>
+      ${noPedido[p.id] ? `<span class="chip">no pedido: ${qtd(noPedido[p.id])}</span>` : '<span class="cp-lupa-escolher">escolher</span>'}
+    </button>`).join('')}`).join('')
+    : `<p class="acesso-ajuda">${catalogoAtivo.length ? 'Nenhum produto com esse filtro. Se o item não existe no catálogo, peça ao gestor para incluir.' : 'O catálogo ainda está vazio.'}</p>`;
+  $('lupaContagem').textContent = `${lista.length} de ${catalogoAtivo.length} produto(s)`;
+  $('lupaLista').querySelectorAll('.cp-lupa-item').forEach(b => b.addEventListener('click', () => { fecharCatalogoLupa(); escolherProduto(Number(b.dataset.id)); }));
+}
+
 function adicionarItem() {
   mensagem('msgAdicionar', '');
-  if (!produtoEscolhido) return mensagem('msgAdicionar', 'Escolha um produto da lista (digite e clique nele).', 'erro');
+  if (!produtoEscolhido) return mensagem('msgAdicionar', 'Escolha um produto da lista (digite e clique nele, ou use a 🔍).', 'erro');
   const q = numeroDigitado($('pedQtd').value);
   if (!(q > 0)) return mensagem('msgAdicionar', 'Informe a quantidade.', 'erro');
   const obs = $('pedObsItem').value.trim();
@@ -231,6 +268,11 @@ async function mudarStatusMeu(id, status) {
   $('pedQtd').addEventListener('keydown', e => { if (e.key === 'Enter') adicionarItem(); });
   $('pedObsItem').addEventListener('keydown', e => { if (e.key === 'Enter') adicionarItem(); });
   $('pedLoja').addEventListener('change', salvarRascunho);
+  $('lupaBusca').addEventListener('input', renderizarLupa);
+  $('lupaCategoria').addEventListener('change', renderizarLupa);
+  $('lupaBusca').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('#lupaLista .cp-lupa-item'); if (b) b.click(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('modalCatalogo').style.display === 'flex') fecharCatalogoLupa(); });
+  $('modalCatalogo').addEventListener('click', e => { if (e.target === $('modalCatalogo')) fecharCatalogoLupa(); });
   $('pedObs').addEventListener('input', salvarRascunho);
   document.addEventListener('click', e => { if (!e.target.closest('.cp-busca')) $('pedSugestoes').style.display = 'none'; });
   if (new URLSearchParams(location.search).get('aba') === 'meus') mostrarAba('meus');
