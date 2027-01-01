@@ -265,6 +265,7 @@ function montarSubmenuConfig(elemento, ativo) {
   if (!elemento) return;
   const itens = [
     { id: 'usuarios', href: '/usuarios.html', texto: '👤 Usuários', pode: podeConfigUsuarios() },
+    { id: 'grupos', href: '/grupos-usuarios.html', texto: '🧩 Grupos de usuários', pode: podeConfigUsuarios() },
     { id: 'vendedores', href: '/vendedores.html', texto: '👥 Vendedores', pode: podeConfigVendedores() },
     { id: 'bi', href: '/configuracao-bi.html', texto: '📊 Configuração do BI', pode: podeConfigBI() },
     { id: 'savwin', href: '/conexao-savwin-usuarios.html', texto: '🔌 Conexão SavWin', pode: podeConexaoSavwinUsuarios() },

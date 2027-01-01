@@ -81,7 +81,14 @@
         </div>
       </div>
 
-      <fieldset class="permissoes-caixa">
+      <div id="blocoGrupoUsuario" class="grupo-usuario-caixa" style="display: none;">
+        <label>🧩 Grupo de usuário
+          <select id="usuGrupo" onchange="aplicarGrupoForm()"><option value="">Acessos individuais (sem grupo)</option></select>
+        </label>
+        <p class="acesso-ajuda" id="ajudaGrupo">Com grupo, os acessos e as abas do BI vêm do grupo; as lojas continuam aqui embaixo.</p>
+      </div>
+
+      <fieldset class="permissoes-caixa" id="caixaAcessosUsuario">
         <legend>Acessos</legend>
         <label class="check"><input type="checkbox" id="perm_acessar_bi"> 📊 Acessar o BI</label>
         <label class="check"><input type="checkbox" id="perm_criar_metas"> ➕ Incluir metas</label>

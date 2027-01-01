@@ -55,7 +55,8 @@ function mxColunas() {
     if (!temColunaAbas()) return [];
     return ABAS_BI.map(([k, rot]) => ({
       chave: 'aba_' + k, titulo: rot, ler: e => !e.abas.has(k),
-      gravar: (e, v) => { if (v) e.abas.delete(k); else e.abas.add(k); }
+      gravar: (e, v) => { if (v) e.abas.delete(k); else e.abas.add(k); },
+      travado: u => !!u.grupo_id
     }));
   }
   if (mx.visao === 'lojas') {
@@ -69,7 +70,7 @@ function mxColunas() {
   }
   return PERMS.map(p => ({
     chave: 'perm_' + p, titulo: MX_NOMES[p] || p, ler: e => e.perms[p], gravar: (e, v) => { e.perms[p] = v; },
-    travado: u => p === 'gerenciar_usuarios' && mxSouEu(u)
+    travado: u => !!u.grupo_id || (p === 'gerenciar_usuarios' && mxSouEu(u)), dica: 'Usuário com grupo: acessos vêm do grupo'
   })).concat([{ chave: 'ativo', titulo: '✔️ Ativo', ler: e => e.ativo, gravar: (e, v) => { e.ativo = v; }, travado: u => mxSouEu(u) }]);
 }
 

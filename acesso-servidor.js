@@ -258,7 +258,8 @@ function registrarRotasUsuarios(app) {
           pode_acessar_bi: true,
           ...(corpo.todas_lojas === true ? { todas_lojas: true } : {}),
           ...(Array.isArray(corpo.abas_bloqueadas) ? { abas_bloqueadas: corpo.abas_bloqueadas.filter(a => ABAS_BI.includes(a)) } : {}),
-          ...permissoesDoCorpo(corpo)
+          ...permissoesDoCorpo(corpo),
+          ...(Number.isInteger(corpo.grupo_id) && corpo.grupo_id > 0 ? { grupo_id: corpo.grupo_id } : {})
         }
       });
       res.status(201).json(Array.isArray(linhas) ? linhas[0] : linhas);

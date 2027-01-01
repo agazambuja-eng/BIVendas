@@ -20,7 +20,12 @@
       <a class="inicio-opcao config" id="opcaoUsuarios" href="/usuarios.html" style="display: none;">
         <div class="icone">👤</div>
         <h2>Cadastro de usuários</h2>
-        <p>Criar usuários, dar ou retirar acessos, lojas que cada um vê e redefinir senhas.</p>
+        <p>Criar usuários, escolher o grupo, as lojas que cada um vê e redefinir senhas.</p>
+      </a>
+      <a class="inicio-opcao config" id="opcaoGrupos" href="/grupos-usuarios.html" style="display: none;">
+        <div class="icone">🧩</div>
+        <h2>Grupos de usuários</h2>
+        <p>Administrador, administrador de lojas, gestor de loja...: acessos e abas do BI de cada grupo.</p>
       </a>
       <a class="inicio-opcao vendedores" id="opcaoVendedores" href="/vendedores.html" style="display: none;">
         <div class="icone">👥</div>
@@ -61,6 +66,7 @@
       montarBarraUsuario(document.getElementById('barraUsuario'));
       if (!podeAlgumaConfig()) { location.replace('/inicio.html?semAcesso=gerenciar_usuarios'); return; }
       document.getElementById('opcaoUsuarios').style.display = podeConfigUsuarios() ? '' : 'none';
+      document.getElementById('opcaoGrupos').style.display = document.getElementById('opcaoUsuarios').style.display;
       document.getElementById('opcaoVendedores').style.display = podeConfigVendedores() ? '' : 'none';
       document.getElementById('opcaoConfigBI').style.display = podeConfigBI() ? '' : 'none';
       document.getElementById('opcaoSavwin').style.display = podeConexaoSavwinUsuarios() ? '' : 'none';
