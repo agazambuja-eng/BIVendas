@@ -343,7 +343,7 @@ async function gerarPDF() {
   const W = doc.internal.pageSize.getWidth(), M = 14;
   let y = 16;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
-  doc.text(e.razao_social || 'Pedido de compra', M, y);
+  doc.text(e.razao_social || nomeLojaCompras(lojasOC, o.loja_codigo), M, y);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
   const contatoEmp = [e.cnpj ? 'CNPJ ' + cnpjFormatado(e.cnpj) : '', e.telefone, e.email].filter(Boolean).join(' · ');
   if (contatoEmp) { y += 5; doc.text(contatoEmp, M, y); }

@@ -1,12 +1,10 @@
 /**
- * Fornecedores (tabela fornecedores) e dados da empresa para o PDF do pedido de compra
- * (tabela compras_empresa). Só quem aprova compras.
+ * Fornecedores (tabela fornecedores). Só quem aprova compras.
  */
 
 let fornecedores = [];
 let fornEmEdicao = null;
 let importForn = [];
-let lojasForn = [];
 
 async function carregarFornecedores() {
   const { data, error } = await supabaseBI.from('fornecedores').select('*').order('nome');
@@ -218,40 +216,9 @@ async function confirmarImportacaoForn() {
   }
 }
 
-// ---------------------------------------------------------- dados da empresa
-async function carregarEmpresa() {
-  const { data } = await supabaseBI.from('compras_empresa').select('*').eq('id', 1).maybeSingle();
-  const e = data || { enderecos: {} };
-  $('empRazao').value = e.razao_social || '';
-  $('empCnpj').value = cnpjFormatado(e.cnpj);
-  $('empTel').value = e.telefone || '';
-  $('empEmail').value = e.email || '';
-  $('empObs').value = e.observacao_pdf || '';
-  $('empEnderecos').innerHTML = lojasForn.map(l => `
-    <label>${escHTML(nomeLojaCompras(lojasForn, l.codigo))}
-      <input type="text" data-loja="${l.codigo}" maxlength="200" value="${escHTML((e.enderecos || {})[l.codigo] || '')}" placeholder="Rua, número, bairro - cidade/UF, CEP"></label>`).join('')
-    || '<p class="acesso-ajuda">Nenhuma loja liberada para o seu usuário.</p>';
-  if (!e.razao_social) $('cardEmpresa').open = true;
-}
-
-async function salvarEmpresa() {
-  const cnpj = $('empCnpj').value.replace(/\D/g, '');
-  if (cnpj && !cnpjValido(cnpj)) return mensagem('msgEmpresa', 'CNPJ da empresa inválido.', 'erro');
-  const enderecos = {};
-  document.querySelectorAll('#empEnderecos input[data-loja]').forEach(i => { if (i.value.trim()) enderecos[i.dataset.loja] = i.value.trim(); });
-  const { error } = await supabaseBI.from('compras_empresa').update({
-    razao_social: $('empRazao').value.trim() || null, cnpj: cnpj || null, telefone: $('empTel').value.trim() || null,
-    email: $('empEmail').value.trim() || null, observacao_pdf: $('empObs').value.trim() || null, enderecos, atualizado_em: new Date().toISOString()
-  }).eq('id', 1);
-  if (error) return mensagem('msgEmpresa', 'Erro ao salvar: ' + erroBanco(error), 'erro');
-  mensagem('msgEmpresa', 'Dados da empresa salvos. Eles saem no cabeçalho e no rodapé do PDF.', 'ok');
-}
-
 (async () => {
   await iniciarPaginaCompras('fornecedores', () => temPermissao('aprovar_compras'));
   $('formForn').addEventListener('submit', salvarFornecedor);
   $('fCnpj').addEventListener('input', e => mascaraCnpj(e.target));
-  $('empCnpj').addEventListener('input', e => mascaraCnpj(e.target));
-  try { lojasForn = await lojasCompras(); } catch (e) { lojasForn = []; }
-  await Promise.all([carregarFornecedores(), carregarEmpresa()]);
+  await carregarFornecedores();
 })();
