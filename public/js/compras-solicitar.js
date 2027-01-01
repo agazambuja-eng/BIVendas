@@ -11,7 +11,7 @@ let pedidosMeus = [];
 let filtroMeus = 'todos';
 const abertosMeus = new Set();
 
-const chaveRascunho = () => 'compras_rascunho_' + (perfilAtual ? perfilAtual.id : '');
+const chaveRascunho = () => (TIPO === 'servico' ? 'servicos_rascunho_' : 'compras_rascunho_') + (perfilAtual ? perfilAtual.id : '');
 
 function numeroDigitado(t) {
   const s = String(t || '').trim().replace(/\./g, '').replace(',', '.');
@@ -62,7 +62,7 @@ function sugerirProdutos() {
   const achados = catalogoAtivo.filter(p => termos.every(t => semAcento(`${p.codigo} ${p.nome} ${p.categoria || ''}`).includes(t))).slice(0, 10);
   caixa.innerHTML = achados.length
     ? achados.map(p => `<button type="button" class="cp-sug" data-id="${p.id}"><span><b>${escHTML(p.nome)}</b> · ${escHTML(p.unidade)}</span><small>${escHTML(p.codigo)}${p.categoria ? ' · ' + escHTML(p.categoria) : ''}</small></button>`).join('')
-    : '<div class="cp-sug-vazio">Nenhum produto com esse texto. Peça ao gestor para incluir no catálogo.</div>';
+    : `<div class="cp-sug-vazio">Nenhum ${T.item} com esse texto. Peça ao gestor para incluir no cadastro.</div>`;
   caixa.style.display = '';
   caixa.querySelectorAll('.cp-sug').forEach(b => b.addEventListener('click', () => escolherProduto(Number(b.dataset.id))));
 }
@@ -108,14 +108,14 @@ function renderizarLupa() {
       <span><b>${escHTML(p.nome)}</b><small>${escHTML(p.codigo)} · ${escHTML(p.unidade)}</small></span>
       ${noPedido[p.id] ? `<span class="chip">no pedido: ${qtd(noPedido[p.id])}</span>` : '<span class="cp-lupa-escolher">escolher</span>'}
     </button>`).join('')}`).join('')
-    : `<p class="acesso-ajuda">${catalogoAtivo.length ? 'Nenhum produto com esse filtro. Se o item não existe no catálogo, peça ao gestor para incluir.' : 'O catálogo ainda está vazio.'}</p>`;
-  $('lupaContagem').textContent = `${lista.length} de ${catalogoAtivo.length} produto(s)`;
+    : `<p class="acesso-ajuda">${catalogoAtivo.length ? `Nenhum ${T.item} com esse filtro. Se não existe no cadastro, peça ao gestor para incluir.` : 'O cadastro ainda está vazio.'}</p>`;
+  $('lupaContagem').textContent = `${lista.length} de ${catalogoAtivo.length} ${T.item}(s)`;
   $('lupaLista').querySelectorAll('.cp-lupa-item').forEach(b => b.addEventListener('click', () => { fecharCatalogoLupa(); escolherProduto(Number(b.dataset.id)); }));
 }
 
 function adicionarItem() {
   mensagem('msgAdicionar', '');
-  if (!produtoEscolhido) return mensagem('msgAdicionar', 'Escolha um produto da lista (digite e clique nele, ou use a 🔍).', 'erro');
+  if (!produtoEscolhido) return mensagem('msgAdicionar', `Escolha ${T.umItem} da lista (digite e clique, ou use a 🔍).`, 'erro');
   const q = numeroDigitado($('pedQtd').value);
   if (!(q > 0)) return mensagem('msgAdicionar', 'Informe a quantidade.', 'erro');
   const obs = $('pedObsItem').value.trim();
@@ -151,7 +151,7 @@ function renderizarItens() {
       <td>${escHTML(it.unidade)}</td>
       <td>${escHTML(it.obs || '—')}</td>
       <td class="acoes"><button type="button" onclick="removerItem(${i})" aria-label="Remover ${escHTML(it.nome)}">Remover</button></td>
-    </tr>`).join('') : '<tr><td colspan="6" style="color:#6b7280">Nenhum item ainda. Busque um produto acima e clique em Adicionar.</td></tr>';
+    </tr>`).join('') : `<tr><td colspan="6" style="color:#6b7280">Nenhum item ainda. Busque ${T.umItem} acima e clique em Adicionar.</td></tr>`;
   $('btnEnviarPedido').disabled = !itensPedido.length;
 }
 
@@ -162,7 +162,8 @@ async function enviarPedido() {
   if (!itensPedido.length) return mensagem('msgEnviar', 'Inclua pelo menos um item.', 'erro');
   $('btnEnviarPedido').disabled = true;
   mensagem('msgEnviar', 'Enviando...');
-  const { data, error } = await supabaseBI.rpc('compras_enviar_pedido', {
+  const { data, error } = await supabaseBI.rpc(TIPO === 'servico' ? 'compras_enviar_solicitacao' : 'compras_enviar_pedido', {
+    ...(TIPO === 'servico' ? { p_tipo: 'servico' } : {}),
     p_loja: loja,
     p_observacao: $('pedObs').value.trim(),
     p_itens: itensPedido.map(i => ({ produto_id: i.produto_id, qtd: i.qtd, obs: i.obs || '' }))
@@ -175,14 +176,14 @@ async function enviarPedido() {
   salvarRascunho();
   renderizarItens();
   mensagem('msgEnviar', '');
-  mensagem('msgSolicitar', `Pedido ${numeroPedido(pedido)} enviado para aprovação.`, 'ok');
+  mensagem('msgSolicitar', `Solicitação ${numeroPedido(pedido)} enviada para aprovação.`, 'ok');
   abertosMeus.add(pedido.id);
   mostrarAba('meus');
 }
 
 // ---------------------------------------------------------- minhas solicitações
 async function carregarMeus() {
-  const { data, error } = await supabaseBI.from('pedidos_compra').select('*').order('criado_em', { ascending: false }).limit(300);
+  const { data, error } = await supabaseBI.from('pedidos_compra').select('*').eq('tipo', TIPO).order('criado_em', { ascending: false }).limit(300);
   if (error) { $('listaMeus').innerHTML = ''; return mensagem('msgSolicitar', 'Erro ao carregar: ' + erroBanco(error), 'erro'); }
   pedidosMeus = data || [];
   renderizarMeus();
@@ -223,9 +224,9 @@ async function preencherMeu(p) {
     const det = await detalhePedido(p.id);
     const souEu = perfilAtual && p.solicitante_id === perfilAtual.id;
     corpo.innerHTML = htmlDetalhe(p, det) + `<div class="acesso-botoes">
-      ${p.status === 'aguardando' && souEu ? `<button type="button" class="acesso-btn-sec" onclick="mudarStatusMeu(${p.id}, 'cancelado')">Cancelar pedido</button>` : ''}
+      ${p.status === 'aguardando' && souEu ? `<button type="button" class="acesso-btn-sec" onclick="mudarStatusMeu(${p.id}, 'cancelado')">Cancelar solicitação</button>` : ''}
       ${['comprado', 'parcial'].includes(p.status) && (det.ordens || []).some(o => ['gerado', 'enviado', 'confirmado', 'parcial'].includes(o.status))
-        ? `<a class="acesso-btn" href="/compras-recebimento.html">📥 Receber na tela Recebimento</a>` : ''}
+        ? `<a class="acesso-btn" href="${T.url.receber}">${TIPO === 'servico' ? '✔️ Concluir na tela Conclusão' : '📥 Receber na tela Recebimento'}</a>` : ''}
     </div>`;
   } catch (err) {
     corpo.innerHTML = `<p class="acesso-msg erro">${escHTML(err.message)}</p>`;
@@ -238,7 +239,7 @@ async function mudarStatusMeu(id, status) {
   if (!confirm(txt)) return;
   const { error } = await supabaseBI.rpc('compras_marcar', { p_pedido: id, p_status: status, p_detalhe: '' });
   if (error) return mensagem('msgSolicitar', 'Não foi possível: ' + erroBanco(error), 'erro');
-  mensagem('msgSolicitar', status === 'cancelado' ? 'Pedido cancelado.' : 'Entrega confirmada.', 'ok');
+  mensagem('msgSolicitar', 'Solicitação cancelada.', 'ok');
   await carregarMeus();
 }
 
@@ -254,10 +255,10 @@ async function mudarStatusMeu(id, status) {
     lojasUsuario.map(l => `<option value="${l.codigo}">${escHTML(nomeLojaCompras(lojasUsuario, l.codigo))}</option>`).join('');
   if (!lojasUsuario.length) mensagem('msgSolicitar', 'Nenhuma loja liberada para o seu usuário. Fale com o administrador.', 'erro');
 
-  const { data, error } = await supabaseBI.from('produtos_compra').select('*').eq('ativo', true).order('nome');
+  const { data, error } = await supabaseBI.from('produtos_compra').select('*').eq('ativo', true).eq('tipo', TIPO_ITEM).order('nome');
   if (error) mensagem('msgSolicitar', 'Erro ao carregar o catálogo: ' + erroBanco(error), 'erro');
   catalogoAtivo = data || [];
-  if (!error && !catalogoAtivo.length) mensagem('msgAdicionar', 'O catálogo de compras ainda está vazio. O gestor precisa cadastrar os produtos.', 'erro');
+  if (!error && !catalogoAtivo.length) mensagem('msgAdicionar', `O cadastro de ${T.itens} ainda está vazio. O gestor precisa cadastrar.`, 'erro');
 
   lerRascunho();
   renderizarItens();

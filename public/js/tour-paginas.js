@@ -6,7 +6,7 @@
  * Depende de tour.js (Tour.iniciar) e auth.js (perfilAtual, temPermissao).
  */
 (function () {
-  const VERSAO = 3;
+  const VERSAO = 4;
   const pagina = (location.pathname.split('/').pop() || 'index.html').replace('.html', '') || 'index';
   const sel = s => () => document.querySelector(s);
   const label = id => () => { const e = document.getElementById(id); return e && (e.closest('label') || e); };
@@ -14,7 +14,59 @@
   const dica = () => cel() ? 'Deslize o painel para os lados ou use os botões.' : 'Use os botões ou as setas ← → do teclado. Esc fecha.';
   const comoUsar = { alvo: '#barraUsuario', titulo: '❓ Como usar', texto: 'Este tour fica sempre aqui no botão <b>❓ Como usar</b>, no topo da página.' };
   const submenuConfig = { alvo: '#submenuConfig', titulo: '⚙️ Configurações', texto: 'Troque de cadastro por aqui: usuários, vendedores, configuração do BI, conexão SavWin, metas e log (só aparece o que você pode acessar).' };
-  const submenuCompras = { alvo: '#submenuCompras', titulo: '🛒 Compras', texto: 'Catálogo, fornecedores, solicitação, aprovação e pedidos de compra: troque de etapa por aqui (só aparece o que você pode usar).' };
+  const submenuCompras = { alvo: '#submenuCompras', titulo: '📋 Menu', texto: 'Em cima: <b>Cadastros</b>, <b>Compras</b> e <b>Serviços</b>. Embaixo: as telas do grupo aberto (só aparece o que você pode usar).' };
+
+  // telas de compras e de serviços usam o mesmo tour, com os textos de T (compras-comum.js)
+  const tourCadastro = () => [
+    { titulo: `${T.icone} ${T.catalogo}`, texto: `O gerente só escolhe ${T.itens} daqui, então o mesmo item tem o mesmo nome em todas as lojas. ${dica()}` },
+    submenuCompras,
+    { alvo: '#filtroCategoria', titulo: '🔎 Filtros', texto: 'Categoria, busca por código ou nome e <b>Mostrar inativos</b>.' },
+    { alvo: sel('[onclick="exportarCatalogo()"]'), titulo: '⬇ Exportar planilha', texto: 'Excel com o cadastro inteiro e uma aba "Como preencher". Use como base para montar ou corrigir a lista.' },
+    { alvo: sel('[onclick="abrirImportarCatalogo()"]'), titulo: '⬆ Importar planilha', texto: `${T.Item} novo: deixe o <b>código vazio</b> (o número é gerado). Com código: altera. Mostra uma prévia antes de gravar e nada é apagado.` },
+    { alvo: sel('[onclick="abrirFormProduto()"]'), titulo: `➕ ${T.novoItem}`, texto: 'Nome padronizado, categoria e unidade. O código é automático.' },
+    { alvo: sel('#corpoCatalogo tr'), titulo: `📋 ${T.Itens}`, texto: '<b>Editar</b> muda nome, categoria e unidade. <b>Inativar</b> tira da busca da solicitação, mas continua nas solicitações antigas.' },
+    comoUsar
+  ];
+  const tourSolicitar = () => [
+    { titulo: `📝 Solicitação de ${T.modulo}`, texto: `Monte a solicitação da loja com ${T.itens} do cadastro. ${dica()}` },
+    submenuCompras,
+    { alvo: '#abaNovo', titulo: '🗂️ Nova ou minhas', texto: '<b>Nova solicitação</b> para montar; <b>Minhas solicitações</b> para acompanhar a situação das enviadas.' },
+    { alvo: label('pedLoja'), titulo: '🏬 Loja', texto: 'Escolha a loja. Data e solicitante são preenchidos sozinhos.' },
+    { alvo: label('pedBusca'), titulo: `🔎 ${T.Item}`, texto: `Digite parte do nome ou o código e escolha na lista, ou toque na <b>🔍</b> para ver todos os ${T.itens}. Informe a quantidade e clique em <b>Adicionar</b>.` },
+    { alvo: '#pedItens', titulo: '📋 Itens', texto: 'Confira os itens. O rascunho fica guardado neste aparelho até você enviar ou descartar.' },
+    { alvo: '#btnEnviarPedido', titulo: '📤 Enviar', texto: `Manda para aprovação do gestor. Depois, ${TIPO === 'servico' ? 'quando o serviço for feito, confirme em <b>✔️ Conclusão</b>' : 'quando o fornecedor entregar, receba em <b>📥 Recebimento</b>'}.` },
+    comoUsar
+  ];
+  const tourAprovacao = () => [
+    { titulo: `✅ Aprovação de ${T.modulo}`, texto: `Solicitações de todas as lojas que você pode ver. ${dica()}` },
+    submenuCompras,
+    { alvo: '#contadores', titulo: '🔢 Situação', texto: `Aguardando aprovação, aprovadas sem ${T.ordem}, em andamento e parciais. Clique para filtrar.` },
+    { alvo: '#fStatus', titulo: '🔎 Filtros', texto: 'Situação, loja e busca por número da solicitação ou nome.' },
+    { alvo: sel('#listaPedidos > *'), titulo: '📋 Solicitações', texto: 'Clique na solicitação para ver os itens.' },
+    { alvo: sel('.cp-sel-forn'), titulo: `🏭 ${T.Fornecedor} de cada item`, texto: `Já vem com o último ${T.fornecedor} usado e o último preço pago. Troque se quiser.` },
+    { alvo: sel('.cp-btn-mais'), titulo: `＋ ${T.Fornecedor} novo`, texto: 'Não achou na lista? Inclua aqui mesmo (só o nome é obrigatório); ele já fica escolhido no item. Se cadastrar em outra aba, a lista se atualiza sozinha quando você voltar.' },
+    { alvo: '#painelDetalhe', titulo: '🧾 Aprovar e gerar', texto: `Ajuste as quantidades e clique em <b>Aprovar e gerar ${T.ordens}</b>: sai ${T.umaOrdem} por ${T.fornecedor}. Item sem ${T.fornecedor} fica para gerar depois, nesta mesma tela.` },
+    comoUsar
+  ];
+  const tourOrdens = () => [
+    { titulo: `📄 ${T.Ordens}`, texto: `Um(a) por loja e ${T.fornecedor}, gerado(a) na aprovação. ${dica()}` },
+    submenuCompras,
+    { alvo: '#contadoresOC', titulo: '🔢 Situação', texto: `A enviar ao ${T.fornecedor}, aguardando, parciais e notas sem valores lançados. Clique para filtrar.` },
+    { alvo: '#ocStatus', titulo: '🔎 Filtros', texto: `Situação, loja, ${T.fornecedor} e busca por número ou nota.` },
+    { alvo: sel('#listaOrdens > *'), titulo: '📋 Lista', texto: 'Clique para abrir.' },
+    { alvo: sel('.cp-acoes-oc'), titulo: '⚙️ Ações', texto: `<b>📄 PDF</b> para enviar ao ${T.fornecedor} → <b>📤 Marcar enviado</b> → <b>💲 Preços confirmados</b> (opcional) → a loja ${TIPO === 'servico' ? 'confirma em <b>✔️ Conclusão</b>' : 'recebe em <b>📥 Recebimento</b>'}. Ficou parcial e não vai ter o resto? <b>Encerrar saldo</b>.` },
+    { alvo: sel('.cp-receb'), titulo: '💲 Valores da nota', texto: 'Depois, lance o preço de cada item, frete e desconto. Isso forma o histórico de preços usado nas próximas aprovações.' },
+    comoUsar
+  ];
+  const tourReceber = () => [
+    { titulo: `${TIPO === 'servico' ? '✔️' : '📥'} ${T.Recebimento}`, texto: `${TIPO === 'servico' ? 'Quando o prestador terminar o serviço, confirme contra a ordem de serviço.' : 'Quando o fornecedor entregar na loja, confira contra o pedido de compra.'} ${dica()}` },
+    submenuCompras,
+    { alvo: '#rcBusca', titulo: '🔎 Achar', texto: `Busque pelo número, pelo ${T.fornecedor} ou pela nota.` },
+    { alvo: sel('#listaAReceber .cp-rc-card'), titulo: '📦 Pendentes', texto: `Cada cartão é ${T.umaOrdem} em aberto. Toque no do ${T.fornecedor} que ${TIPO === 'servico' ? 'fez o serviço' : 'chegou'}.` },
+    { alvo: sel('#rcNF'), titulo: '🧾 Conferir e confirmar', texto: `A quantidade já vem com o que falta: corrija só o que foi diferente, informe a nota${T.nfObrigatoria ? '' : ' (se já tiver)'} e confirme. Faltando algo, fica parcial e o restante é confirmado depois.` },
+    { alvo: '#listaRecebidos', titulo: '✅ Últimos 30 dias', texto: `O que foi ${T.recebido} nos últimos 30 dias, com a nota e quem confirmou.` },
+    comoUsar
+  ];
 
   const TOURS = {
     inicio: () => [
@@ -76,74 +128,30 @@
       comoUsar
     ],
     compras: () => [
-      { titulo: '🛒 Controle de Solicitações de Compras', texto: `A loja solicita produtos do catálogo, o gestor aprova escolhendo o fornecedor de cada item, o BI gera um pedido de compra por fornecedor e a loja recebe contra esse pedido. ${dica()}` },
-      { alvo: '#opcaoCatalogo', titulo: '📦 Catálogo', texto: 'Produtos padronizados, com código gerado em sequência.' },
-      { alvo: '#opcaoFornecedores', titulo: '🏭 Fornecedores', texto: 'Cadastro de fornecedores: só o nome é obrigatório.' },
-      { alvo: '#opcaoSolicitar', titulo: '📝 Solicitação', texto: 'A loja monta a solicitação sem precisar saber de quem vai comprar.' },
-      { alvo: '#opcaoAprovacao', titulo: '✅ Aprovação', texto: 'Ajustar quantidades, escolher o fornecedor de cada item e gerar os pedidos de compra.' },
-      { alvo: '#opcaoPedidos', titulo: '📄 Pedidos de compra', texto: 'PDF para o fornecedor, preços confirmados e valores da nota para o histórico de preços.' },
-      { alvo: '#opcaoRecebimento', titulo: '📥 Recebimento', texto: 'Na loja: quando o fornecedor entregar, conferir os itens contra o pedido de compra e informar a nota.' },
-      { alvo: '#resumoCompras', titulo: '🔢 Resumo', texto: 'Quantos pedidos estão em cada situação.' },
+      { titulo: '📋 Controle de Solicitações', texto: `Compras e serviços no mesmo fluxo: a loja solicita, o gestor aprova escolhendo o fornecedor ou prestador de cada item, o BI gera um pedido de compra ou ordem de serviço por fornecedor, e a loja recebe ou confirma a conclusão. ${dica()}` },
+      { alvo: '#grupoCadastros', titulo: '🗂️ Cadastros', texto: 'Fornecedores e prestadores (um cadastro só), produtos e serviços.' },
+      { alvo: '#grupoCompras', titulo: '🛒 Controle de compras', texto: 'Solicitação, aprovação, pedidos de compra e recebimento na loja.' },
+      { alvo: '#grupoServicos', titulo: '🛠️ Controle de serviços', texto: 'O mesmo fluxo para serviços: solicitação, aprovação, ordens de serviço e conclusão.' },
       comoUsar
     ],
-    'compras-catalogo': () => [
-      { titulo: '📦 Catálogo de compras', texto: `O gerente só escolhe produtos daqui, então o mesmo item tem o mesmo nome em todas as lojas. ${dica()}` },
-      submenuCompras,
-      { alvo: '#filtroCategoria', titulo: '🔎 Filtros', texto: 'Categoria, busca por código ou nome e <b>Mostrar inativos</b>.' },
-      { alvo: sel('[onclick="exportarCatalogo()"]'), titulo: '⬇ Exportar planilha', texto: 'Excel com o catálogo inteiro e uma aba "Como preencher". Use como base para montar ou corrigir a lista.' },
-      { alvo: sel('[onclick="abrirImportarCatalogo()"]'), titulo: '⬆ Importar planilha', texto: 'Produto novo: deixe o <b>código vazio</b> (o número é gerado). Com código: altera o produto. Mostra uma prévia antes de gravar e nada é apagado.' },
-      { alvo: sel('[onclick="abrirFormProduto()"]'), titulo: '➕ Novo produto', texto: 'Nome padronizado, categoria e unidade. O código é automático.' },
-      { alvo: sel('#corpoCatalogo tr'), titulo: '📋 Produtos', texto: '<b>Editar</b> muda nome, categoria e unidade. <b>Inativar</b> tira da busca do pedido, mas o produto continua nos pedidos antigos.' },
-      comoUsar
-    ],
-    'compras-solicitar': () => [
-      { titulo: '📝 Solicitação de compras', texto: `Monte o pedido da loja com produtos do catálogo. ${dica()}` },
-      submenuCompras,
-      { alvo: '#abaNovo', titulo: '🗂️ Novo ou minhas', texto: '<b>Novo pedido</b> para montar; <b>Minhas solicitações</b> para acompanhar a situação dos enviados.' },
-      { alvo: label('pedLoja'), titulo: '🏬 Loja', texto: 'Escolha a loja do pedido. Data e solicitante são preenchidos sozinhos.' },
-      { alvo: label('pedBusca'), titulo: '🔎 Produto', texto: 'Digite parte do nome ou o código e escolha na lista. Informe a quantidade e clique em <b>Adicionar</b>.' },
-      { alvo: '#pedItens', titulo: '📋 Itens', texto: 'Confira os itens. O rascunho fica guardado neste aparelho até você enviar ou descartar.' },
-      { alvo: '#btnEnviarPedido', titulo: '📤 Enviar', texto: 'Manda a solicitação para aprovação do gestor. Depois, quando o fornecedor entregar, receba em <b>📥 Recebimento</b>.' },
-      comoUsar
-    ],
-    'compras-aprovacao': () => [
-      { titulo: '✅ Aprovação', texto: `Solicitações de todas as lojas que você pode ver. ${dica()}` },
-      submenuCompras,
-      { alvo: '#contadores', titulo: '🔢 Situação', texto: 'Aguardando aprovação, aprovadas sem pedido de compra, em compra e recebidas parcial. Clique para filtrar.' },
-      { alvo: '#fStatus', titulo: '🔎 Filtros', texto: 'Situação, loja e busca por número da solicitação ou nome.' },
-      { alvo: sel('#listaPedidos > *'), titulo: '📋 Solicitações', texto: 'Clique na solicitação para ver os itens.' },
-      { alvo: sel('.cp-sel-forn'), titulo: '🏭 Fornecedor de cada item', texto: 'Já vem com o último fornecedor usado para o produto e o último preço pago. Troque se quiser.' },
-      { alvo: sel('.cp-btn-mais'), titulo: '＋ Fornecedor novo', texto: 'Não achou na lista? Inclua aqui mesmo (só o nome é obrigatório); ele já fica escolhido no item. Se cadastrar em outra aba, a lista se atualiza sozinha quando você voltar.' },
-      { alvo: '#painelDetalhe', titulo: '🧾 Aprovar e gerar', texto: 'Ajuste as quantidades e clique em <b>Aprovar e gerar pedidos de compra</b>: sai um pedido por fornecedor. Item sem fornecedor fica para gerar depois, nesta mesma tela.' },
-      comoUsar
-    ],
+    'compras-catalogo': () => tourCadastro(),
+    'servicos-catalogo': () => tourCadastro(),
+    'compras-solicitar': () => tourSolicitar(),
+    'servicos-solicitar': () => tourSolicitar(),
+    'compras-aprovacao': () => tourAprovacao(),
+    'servicos-aprovacao': () => tourAprovacao(),
     'compras-fornecedores': () => [
-      { titulo: '🏭 Fornecedores', texto: `Quem fornece cada item. Só o nome é obrigatório. ${dica()}` },
+      { titulo: '🏭 Fornecedores e prestadores', texto: `Um cadastro só para quem fornece mercadoria e quem presta serviço. Só o nome é obrigatório. ${dica()}` },
       submenuCompras,
       { alvo: '#buscaForn', titulo: '🔎 Buscar', texto: 'Por nome, CNPJ, e-mail ou contato. Marque <b>Mostrar inativos</b> para ver os desativados.' },
-      { alvo: '#btnNovoForn', titulo: '➕ Novo fornecedor', texto: 'Nome, CNPJ (o dígito é conferido), telefone, e-mail, contato e observação.' },
+      { alvo: '#btnNovoForn', titulo: '➕ Novo cadastro', texto: 'Nome, CNPJ (o dígito é conferido), telefone, e-mail, contato e observação.' },
       { alvo: sel('[onclick="exportarFornecedores()"]'), titulo: '⬇⬆ Planilha', texto: 'Exporte, preencha e importe de volta. id vazio = novo; com id = altera. Nada é apagado.' },
       comoUsar
     ],
-    'compras-pedidos': () => [
-      { titulo: '📄 Pedidos de compra', texto: `Um pedido por loja e fornecedor, gerado na aprovação. ${dica()}` },
-      submenuCompras,
-      { alvo: '#contadoresOC', titulo: '🔢 Situação', texto: 'A enviar ao fornecedor, aguardando entrega, recebidos parcial e notas sem valores lançados. Clique para filtrar.' },
-      { alvo: '#ocStatus', titulo: '🔎 Filtros', texto: 'Situação, loja, fornecedor e busca por número do pedido ou da nota.' },
-      { alvo: sel('#listaOrdens > *'), titulo: '📋 Pedidos', texto: 'Clique no pedido de compra para abrir.' },
-      { alvo: sel('.cp-acoes-oc'), titulo: '⚙️ Ações', texto: '<b>📄 PDF</b> para enviar ao fornecedor → <b>📤 Marcar enviado</b> → <b>💲 Preços confirmados</b> (opcional) → a loja recebe na tela <b>📥 Recebimento</b>. Faltou algo? Fica parcial; se não vier mais, <b>Encerrar saldo</b>.' },
-      { alvo: sel('.cp-receb'), titulo: '💲 Valores da nota', texto: 'Depois do recebimento, lance o preço de cada item, frete e desconto. Isso forma o histórico de preços usado nas próximas aprovações.' },
-      comoUsar
-    ],
-    'compras-recebimento': () => [
-      { titulo: '📥 Recebimento', texto: `Quando o fornecedor entregar na loja, confira contra o pedido de compra. ${dica()}` },
-      submenuCompras,
-      { alvo: '#rcBusca', titulo: '🔎 Achar o pedido', texto: 'Busque pelo número do pedido de compra, pelo fornecedor ou pela nota.' },
-      { alvo: sel('#listaAReceber .cp-rc-card'), titulo: '📦 A receber', texto: 'Cada cartão é um pedido de compra aguardando entrega. Toque no do fornecedor que chegou.' },
-      { alvo: sel('#rcNF'), titulo: '🧾 Conferir e confirmar', texto: 'A quantidade já vem com o que falta: corrija só o que veio diferente, informe o número da nota e confirme. Faltando algo, o pedido fica parcial e o restante é recebido depois.' },
-      { alvo: '#listaRecebidos', titulo: '✅ Recebidos', texto: 'O que a loja recebeu nos últimos 30 dias, com a nota e quem recebeu.' },
-      comoUsar
-    ],
+    'compras-pedidos': () => tourOrdens(),
+    'servicos-ordens': () => tourOrdens(),
+    'compras-recebimento': () => tourReceber(),
+    'servicos-conclusao': () => tourReceber(),
     'metas-config': () => (typeof mcTourPassos === 'function' ? mcTourPassos() : [])
   };
 

@@ -1,8 +1,7 @@
 /**
- * Aprovação (gestor): solicitações de todas as lojas.
- * Aguardando -> aprovar (quantidades ajustadas + fornecedor de cada item) ou reprovar com parecer.
- * Ao aprovar, gera um pedido de compra por fornecedor (compras_gerar_ordens).
- * Itens aprovados sem fornecedor ficam para gerar depois. Recebimento: tela Pedidos de compra.
+ * Aprovação (gestor) de compras ou serviços (TIPO): aprovar ajustando quantidades e escolhendo o
+ * fornecedor/prestador de cada item, ou reprovar com parecer. Ao aprovar, gera um pedido de compra
+ * ou ordem de serviço por fornecedor (compras_gerar_ordens). Itens sem fornecedor ficam para depois.
  */
 
 let pedidos = [];
@@ -14,7 +13,7 @@ let todosFornecedores = [];
 let sugestoes = {};           // produto_id -> { fornecedor_id, nome, preco, data }
 
 async function carregarPedidos() {
-  const { data, error } = await supabaseBI.from('pedidos_compra').select('*').order('criado_em', { ascending: false }).limit(1000);
+  const { data, error } = await supabaseBI.from('pedidos_compra').select('*').eq('tipo', TIPO).order('criado_em', { ascending: false }).limit(1000);
   if (error) return mensagem('msgAprovacao', 'Erro ao carregar pedidos: ' + erroBanco(error), 'erro');
   pedidos = data || [];
   renderizarContadores();
@@ -71,7 +70,7 @@ async function abrirPedido(id) {
     painel.innerHTML = cab + `
       ${p.observacao ? `<p class="cp-obs"><b>Observação da loja:</b> ${escHTML(p.observacao)}</p>` : ''}
       <table class="cp-tabela">
-        <thead><tr><th>Produto</th><th class="num">Pedido</th><th class="num">Aprovar</th><th>Unidade</th><th>Fornecedor</th></tr></thead>
+        <thead><tr><th>${T.Item}</th><th class="num">Pedido</th><th class="num">Aprovar</th><th>Unidade</th><th>${T.Fornecedor}</th></tr></thead>
         <tbody>${detalheAberto.itens.map(i => `<tr>
           <td><b>${escHTML(i.produto_codigo)}</b> · ${escHTML(i.produto_nome)}${i.observacao ? `<br><small>${escHTML(i.observacao)}</small>` : ''}</td>
           <td class="num">${qtd(i.qtd_solicitada)}</td>
@@ -79,13 +78,13 @@ async function abrirPedido(id) {
           <td>${escHTML(i.unidade)}</td>
           <td>${seletorFornecedor(i)}</td></tr>`).join('')}</tbody>
       </table>
-      <p class="acesso-ajuda" style="margin:6px 0 0">O fornecedor já vem com o último usado para o produto. Ao aprovar, o BI gera <b>um pedido de compra por fornecedor</b>; item sem fornecedor fica para gerar depois.</p>
+      <p class="acesso-ajuda" style="margin:6px 0 0">O ${T.fornecedor} já vem com o último usado para ${T.oItem}. Ao aprovar, o BI gera <b>${T.umaOrdem} por ${T.fornecedor}</b>; item sem ${T.fornecedor} fica para gerar depois.</p>
       <label style="display:block; margin-top: 12px;">Parecer do gestor (a loja vê)
         <textarea id="parecer" rows="2" maxlength="500" placeholder="Obrigatório para reprovar. Ex.: estojo reduzido para 40, temos 20 no estoque central."></textarea></label>
       <div id="msgDecisao" class="acesso-msg"></div>
       <div class="acesso-botoes">
         <button type="button" class="acesso-btn-sec cp-btn-reprovar" onclick="decidir(false)">Reprovar</button>
-        <button type="button" class="acesso-btn cp-btn-aprovar" onclick="decidir(true)">Aprovar e gerar pedidos de compra</button>
+        <button type="button" class="acesso-btn cp-btn-aprovar" onclick="decidir(true)">Aprovar e gerar ${T.ordens}</button>
       </div>
       <details class="cp-hist-dobra"><summary>Histórico</summary>${htmlDetalhe(p, detalheAberto).match(/<ol>[\s\S]*<\/ol>/)[0]}</details>`;
     return;
@@ -97,15 +96,15 @@ async function abrirPedido(id) {
   if (pendentes.length) await carregarSugestoes(pendentes.map(i => i.produto_id));
   const blocoPendentes = pendentes.length ? `
     <div class="cp-card cp-pendentes">
-      <div class="cp-rotulo">Itens aprovados sem pedido de compra (${pendentes.length})</div>
+      <div class="cp-rotulo">Itens aprovados sem ${T.ordem} (${pendentes.length})</div>
       <table class="cp-tabela">
-        <thead><tr><th>Produto</th><th class="num">Aprovado</th><th>Unidade</th><th>Fornecedor</th></tr></thead>
+        <thead><tr><th>${T.Item}</th><th class="num">Aprovado</th><th>Unidade</th><th>${T.Fornecedor}</th></tr></thead>
         <tbody>${pendentes.map(i => `<tr>
           <td><b>${escHTML(i.produto_codigo)}</b> · ${escHTML(i.produto_nome)}</td>
           <td class="num">${qtd(i.qtd_aprovada)}</td><td>${escHTML(i.unidade)}</td>
           <td>${seletorFornecedor(i)}</td></tr>`).join('')}</tbody>
       </table>
-      <div class="acesso-botoes"><button type="button" class="acesso-btn" onclick="gerarOrdens()">Gerar pedidos de compra</button></div>
+      <div class="acesso-botoes"><button type="button" class="acesso-btn" onclick="gerarOrdens()">Gerar ${T.ordens}</button></div>
     </div>` : '';
   painel.innerHTML = cab + htmlDetalhe(p, detalheAberto) + `<div id="msgDecisao" class="acesso-msg"></div>` + blocoPendentes;
 }
@@ -142,11 +141,11 @@ function seletorFornecedor(i) {
   const info = s && s.preco !== undefined && s.preco !== null
     ? `último: ${moeda(s.preco)} em ${new Date(s.data + 'T12:00:00').toLocaleDateString('pt-BR')}`
     : s && s.ultimaNota ? `última nota: ${escHTML(s.ultimaNota.nome)} ${moeda(s.ultimaNota.preco)}`
-    : s ? 'último fornecedor usado' : '';
-  return `<select class="cp-sel-forn" data-forn="${i.id}" aria-label="Fornecedor de ${escHTML(i.produto_nome)}">
+    : s ? `último ${T.fornecedor} usado` : '';
+  return `<select class="cp-sel-forn" data-forn="${i.id}" aria-label="${T.Fornecedor} de ${escHTML(i.produto_nome)}">
       <option value="">— escolher —</option>
       ${lista.map(f => `<option value="${f.id}" ${f.id === escolhido ? 'selected' : ''}>${escHTML(f.nome)}</option>`).join('')}
-    </select><button type="button" class="cp-btn-mais" onclick="abrirNovoFornAprov(${i.id})" title="Incluir um fornecedor novo" aria-label="Incluir fornecedor">＋</button>${info ? `<small class="cp-sug-forn">${info}</small>` : ''}`;
+    </select><button type="button" class="cp-btn-mais" onclick="abrirNovoFornAprov(${i.id})" title="Incluir ${T.fornecedor} novo" aria-label="Incluir ${T.fornecedor}">＋</button>${info ? `<small class="cp-sug-forn">${info}</small>` : ''}`;
 }
 
 /** Relê os fornecedores e refaz as opções das listas abertas, sem perder o que já foi escolhido. */
@@ -183,7 +182,7 @@ async function salvarNovoFornAprov(e) {
   const r = registroFornecedor(todosFornecedores, { nome: $('nfNome').value, cnpj: $('nfCnpj').value, telefone: $('nfTel').value, email: $('nfEmail').value, contato: $('nfContato').value });
   if (r.erro) return mensagem('msgNovoForn', r.erro, 'erro');
   const mesmoNome = todosFornecedores.find(f => f.nome === r.registro.nome);
-  if (mesmoNome && !confirm(`Já existe um fornecedor chamado ${mesmoNome.nome}. Incluir outro com o mesmo nome?`)) return;
+  if (mesmoNome && !confirm(`Já existe um cadastro chamado ${mesmoNome.nome}. Incluir outro com o mesmo nome?`)) return;
   $('btnSalvarNovoForn').disabled = true;
   const { data, error } = await supabaseBI.from('fornecedores').insert(r.registro).select('id, nome, cnpj, ativo');
   $('btnSalvarNovoForn').disabled = false;
@@ -194,7 +193,7 @@ async function salvarNovoFornAprov(e) {
   const sel = document.querySelector(`#painelDetalhe select[data-forn="${itemNovoForn}"]`);
   if (novo && sel) sel.value = String(novo.id);
   if (typeof registrarLog === 'function') registrarLog('fornecedor_incluir', { nome: r.registro.nome, origem: 'aprovacao' });
-  mensagem('msgAprovacao', `Fornecedor ${escHTML(r.registro.nome)} incluído${sel ? ' e escolhido no item' : ''}. Os dados completos podem ser ajustados em Compras › Fornecedores.`, 'ok');
+  mensagem('msgAprovacao', `${T.Fornecedor} ${escHTML(r.registro.nome)} incluído${sel ? ' e escolhido no item' : ''}. Os dados completos podem ser ajustados em Cadastros › Fornecedores e prestadores.`, 'ok');
 }
 
 function fornecedoresEscolhidos() {
@@ -207,11 +206,11 @@ async function gerarOrdens() {
   const p = pedidos.find(x => x.id === pedidoAberto);
   const forn = fornecedoresEscolhidos();
   const itens = Object.entries(forn).map(([id, f]) => ({ id: Number(id), fornecedor_id: f }));
-  if (!itens.some(i => i.fornecedor_id)) return mensagem('msgDecisao', 'Escolha o fornecedor de pelo menos um item.', 'erro');
+  if (!itens.some(i => i.fornecedor_id)) return mensagem('msgDecisao', `Escolha o ${T.fornecedor} de pelo menos um item.`, 'erro');
   const { data, error } = await supabaseBI.rpc('compras_gerar_ordens', { p_pedido: p.id, p_itens: itens });
   if (error) return mensagem('msgDecisao', erroBanco(error), 'erro');
   const n = (data || []).length;
-  mensagem('msgAprovacao', `${n} pedido(s) de compra gerado(s) para ${numeroPedido(p)}: ${(data || []).map(o => numeroOrdem(o) + ' · ' + o.fornecedor_nome).join(', ')}. Envie pela tela Pedidos de compra.`, 'ok');
+  mensagem('msgAprovacao', `${n} ${T.ordem}(s) gerado(s) para ${numeroPedido(p)}: ${(data || []).map(o => numeroOrdem({ tipo: TIPO, ...o }) + ' · ' + o.fornecedor_nome).join(', ')}. Envie pela tela ${T.Ordens}.`, 'ok');
   await carregarPedidos();
 }
 
@@ -238,7 +237,7 @@ async function decidir(aprovar) {
   const fornDistintos = new Set(comForn.map(i => i.fornecedor_id)).size;
   const semForn = itens.filter(i => i.qtd_aprovada > 0 && !i.fornecedor_id).length;
   const txt = aprovar
-    ? `Aprovar a solicitação ${numeroPedido(p)}?` + (fornDistintos ? `\n\nSerão gerados ${fornDistintos} pedido(s) de compra (um por fornecedor).` : '') + (semForn ? `\n${semForn} item(ns) sem fornecedor ficam para gerar depois.` : '')
+    ? `Aprovar a solicitação ${numeroPedido(p)}?` + (fornDistintos ? `\n\nSerão gerados ${fornDistintos} ${T.ordem}(s) (um por ${T.fornecedor}).` : '') + (semForn ? `\n${semForn} item(ns) sem ${T.fornecedor} ficam para gerar depois.` : '')
     : `Reprovar a solicitação ${numeroPedido(p)}?`;
   if (!confirm(txt)) return;
   const { error } = await supabaseBI.rpc('compras_decidir', { p_pedido: p.id, p_aprovar: aprovar, p_parecer: parecer, p_itens: aprovar ? itens : [] });
@@ -246,7 +245,7 @@ async function decidir(aprovar) {
   let extra = '';
   if (aprovar && fornDistintos) {
     const g = await supabaseBI.rpc('compras_gerar_ordens', { p_pedido: p.id, p_itens: [] });
-    extra = g.error ? ` Não foi possível gerar os pedidos de compra: ${erroBanco(g.error)}` : ` ${(g.data || []).length} pedido(s) de compra gerado(s): ${(g.data || []).map(o => numeroOrdem(o) + ' · ' + o.fornecedor_nome).join(', ')}.`;
+    extra = g.error ? ` Não foi possível gerar ${T.ordens}: ${erroBanco(g.error)}` : ` ${(g.data || []).length} ${T.ordem}(s) gerado(s): ${(g.data || []).map(o => numeroOrdem({ tipo: TIPO, ...o }) + ' · ' + o.fornecedor_nome).join(', ')}.`;
   }
   mensagem('msgAprovacao', `Solicitação ${numeroPedido(p)} ${aprovar ? 'aprovada' : 'reprovada'}.${extra}`, aprovar && extra.startsWith(' Não') ? 'erro' : 'ok');
   await carregarPedidos();

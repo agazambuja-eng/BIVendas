@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aprovação de serviços · Controle de Solicitações</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+  <link rel="stylesheet" href="/css/acesso.css">
+  <link rel="stylesheet" href="/css/tour.css">
+</head>
+<body class="acesso-pagina compras-escuro">
+  <header class="acesso-topo so-logado">
+    <h1>Controle de Solicitações<span>aprovação de serviços</span></h1>
+    <nav class="barra-usuario" id="barraUsuario"></nav>
+  </header>
+  <nav class="submenu-config cp-largo so-logado" id="submenuCompras"></nav>
+
+  <main class="acesso-conteudo cp-largo so-logado">
+    <div id="contadores" class="cp-contadores"></div>
+    <div id="msgAprovacao" class="acesso-msg"></div>
+
+    <div class="cp-dupla">
+      <section class="cp-coluna-lista">
+        <div class="cp-filtros-linha">
+          <label class="cp-oculto" for="fStatus">Situação</label>
+          <select id="fStatus" onchange="renderizarLista()">
+            <option value="aguardando">Aguardando aprovação</option>
+            <option value="aprovado">Aprovadas · gerar ordem de serviço</option>
+            <option value="comprado">Em execução</option>
+            <option value="parcial">Concluídas parcial</option>
+            <option value="entregue">Concluídas</option>
+            <option value="reprovado">Reprovados</option>
+            <option value="cancelado">Cancelados</option>
+            <option value="">Todas as situações</option>
+          </select>
+          <label class="cp-oculto" for="fLoja">Loja</label>
+          <select id="fLoja" onchange="renderizarLista()"><option value="">Todas as lojas</option></select>
+          <label class="cp-oculto" for="fBusca">Buscar</label>
+          <input type="search" id="fBusca" placeholder="Nº da solicitação ou nome" oninput="renderizarLista()">
+        </div>
+        <div id="listaPedidos" class="cp-lista-aprov"></div>
+      </section>
+
+      <section class="cp-coluna-detalhe cp-card" id="painelDetalhe">
+        <p class="acesso-ajuda">Escolha uma solicitação na lista.</p>
+      </section>
+    </div>
+  </main>
+
+
+  <!-- Incluir fornecedor sem sair da aprovação -->
+  <div id="modalNovoForn" class="acesso-modal-fundo">
+    <form class="acesso-modal" id="formNovoForn" autocomplete="off">
+      <h3>Novo prestador de serviço</h3>
+      <div class="acesso-grade">
+        <label class="inteiro">Nome * <input type="text" id="nfNome" maxlength="120" required placeholder="ex.: DISTRIBUIDORA ÓTICA NORDESTE"></label>
+        <label>CNPJ <input type="text" id="nfCnpj" maxlength="18" inputmode="numeric" placeholder="00.000.000/0000-00"></label>
+        <label>Telefone <input type="text" id="nfTel" maxlength="40" inputmode="tel" placeholder="(82) 99999-9999"></label>
+        <label>E-mail <input type="email" id="nfEmail" maxlength="120"></label>
+        <label>Contato <input type="text" id="nfContato" maxlength="80" placeholder="nome da pessoa"></label>
+      </div>
+      <p class="acesso-ajuda">Só o nome é obrigatório. O prestador já fica escolhido no item.</p>
+      <div id="msgNovoForn" class="acesso-msg"></div>
+      <div class="acesso-botoes">
+        <button type="button" class="acesso-btn-sec" onclick="$('modalNovoForn').style.display='none'">Cancelar</button>
+        <button type="submit" class="acesso-btn" id="btnSalvarNovoForn">Incluir</button>
+      </div>
+    </form>
+  </div>
+
+  <script>window.TIPO_SOLIC = 'servico';</script>
+  <script src="/js/supabase-config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/tour.js"></script>
+  <script src="/js/tour-paginas.js"></script>
+  <script src="/js/tabela-cartao.js"></script>
+  <script src="/js/compras-comum.js"></script>
+  <script src="/js/compras-aprovacao.js"></script>
+</body>
+</html>
